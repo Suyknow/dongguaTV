@@ -7,7 +7,8 @@
 //  ② 在 vm 里装上真的 core.js + api.js(假 XHR / EventSource / localStorage):配置兜底、登录、扫码、退出、进度 / 历史 / 增量推送 / 拉取合并、
 //     收藏、分类浏览、首页排序、流式搜索、测速、直播
 //  ③ server.js 的 /api/tv/suggest:<tv-suggest-core> 那段解析 / 清洗函数(用录下来的接口回包),路由位置与 CRLF
-// 改 api.js,或改 index.html 里上面那几个函数后必跑。
+//  ④ 详情页 public/tv/detail.js(假 DOM + 假 TV):自动选最快挑的线路不被按延迟换回去、等着的开播不丢也不重复、换线后焦点放回选集
+// 改 api.js / detail.js,或改 index.html 里上面那几个函数后必跑。
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -72,6 +73,13 @@ const catM = /\/\/ <dg-catalog-core>\n([\s\S]*?)\n\s*\/\/ <\/dg-catalog-core>/.e
 const WebCat = vm.runInNewContext(catM[1] + '\n;DgCatalog;', { Math, String, Array, Object, Number, Date, RegExp, JSON, parseInt });
 
 // ---------- vm 里的电视页 ----------
+// 分片 XHR 同时在拉几条(.ts / .mp4):send 起算,segSlice 收尾时一定 abort()
+function segLive(e) {
+    const X = e.sb.XMLHttpRequest.prototype, send = X.send, abort = X.abort, live = { n: 0, max: 0, seen: 0 };
+    X.send = function (b) { if (/\.(ts|mp4)$/.test(this.url)) { this._seg = true; live.n++; live.seen++; live.max = Math.max(live.max, live.n); } return send.call(this, b); };
+    X.abort = function () { if (this._seg && !this._segEnd) { this._segEnd = true; live.n--; } return abort.call(this); };
+    return live;
+}
 function makeEnv(opt) {
     opt = opt || {};
     const store = Object.assign({}, opt.ls || {});
@@ -98,11 +106,15 @@ function makeEnv(opt) {
             Promise.resolve(r ? r.fn(req) : { status: 404, body: { error: 'no route' } }).then(res => {
                 res = res || { status: 0 };
                 if (res.hang) return;
+                // 分片测速:res.chunks = [[毫秒, 已收字节], ...] 依次发 progress,最后 onload(total = Content-Length)
+                const pe = n => ({ loaded: n, total: res.total || 0, lengthComputable: !!res.total });
+                (res.chunks || []).forEach(([ms, n]) => setTimeout(() => { if (this.aborted) return; this.readyState = 3; this.status = res.status == null ? 200 : res.status; if (this.onprogress) this.onprogress(pe(n)); }, ms));
                 setTimeout(() => {
                     if (this.aborted) return;
                     this.readyState = 4; this.status = res.status == null ? 200 : res.status;
                     this.responseText = typeof res.body === 'string' ? res.body : JSON.stringify(res.body == null ? null : res.body);
                     if (this.onreadystatechange) this.onreadystatechange();
+                    if (this.onload) { const c = res.chunks || []; this.onload(pe(c.length ? c[c.length - 1][1] : 0)); }
                 }, res.delay || 0);
             });
         }
@@ -679,6 +691,15 @@ await (async () => {
         ok(L('n').latency === 9999 && L('n').srvOnly, '空清单(没有 #EXTINF)→ 直连代理都不算通 → 服务器也说不通 → 9999');
         const hc = JSON.parse(e.store.donggua_site_health2);
         ok(hc.a.testType === 'direct' && hc.d.useProxy === true && hc.d.proxyUrl === 'https://w.example' && !hc.n && !hc.h, '测通的写回健康缓存(同网页版格式);瞬态失败 / 只测了一部剧的服务器档不写');
+        const before = w.lines.map(l => l.key).join();
+        const rank = e.api.rankLines(w.lines);
+        ok(w.lines.map(l => l.key).join() === before && rank.length === w.lines.length && new Set(rank).size === rank.length, 'rankLines:只给下标(每条一次),不动 work.lines(播放器拿着下标)');
+        const rk = rank.map(i => w.lines[i]);
+        const lastMeasured = Math.max(...rk.map((l, i) => (l.test === 'direct' || l.test === 'proxy') && l.latency < 9000 ? i : -1));
+        const firstOther = rk.findIndex(l => !((l.test === 'direct' || l.test === 'proxy') && l.latency < 9000));
+        ok(lastMeasured < firstOther && rk[rk.length - 1].key === 'n', 'rankLines:本机真测通的(直连 / 代理)先换,服务器档其后,连不上的最后', rk.map(l => l.key + ':' + l.test).join(' '));
+        const tw = { lines: [{ key: 'x', test: '', latency: 500 }, { key: 'y', test: 'direct', latency: 900 }].map(l => Object.assign({ name: l.key, vodId: '1' }, l)) };
+        ok(e.api.rankLines(tw.lines)[0] === 1, 'rankLines:历史快照里没测过的(默认 500ms)排在测通的 900ms 后面');
         e.api.orderLines(w);
         ok(w.lines[w.lines.length - 1].key === 'n' && w.lines[0].latency < 600, 'orderLines:快线在前,测不通的垫底');
         const b = w.lines[e.api.bestLine(w)];
@@ -699,6 +720,146 @@ await (async () => {
         await e3.api.testLines(w3).done;
         const kz = w3.lines.find(l => l.kz);
         ok(kz.test === 'kz' && kz.kzMismatch && kz.latency === 8999 && kz.eps.length === 1 && kz.eps[0].url === '/api/kz/ep/x/tok1', 'Kazumi:拉详情拿选集(/api/kz/ep/ 原样保留),年份不符 → 8999 排最后');
+    }
+
+    // 视频测速:清单快不等于视频快(红牛:清单在国内、分片在美国)
+    {
+        const P = makeEnv().P;
+        const pl = '#EXTM3U\n#EXTINF:3,\nad.ts\n#EXTINF:4,\nmid.ts\n#EXTINF:5,\nend.ts\n';
+        const ms = P.midSeg(pl, 'https://h/v/index.m3u8');
+        ok(ms.url === 'https://h/v/mid.ts' && ms.dur === 4, 'midSeg:挑中间那片(开头结尾常是贴片),带时长,相对地址按清单补全', JSON.stringify(ms));
+        ok(P.topVariant('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=800000\nlo/i.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000\nhi/i.m3u8\n', 'https://h/m.m3u8') === 'https://h/hi/i.m3u8', 'topVariant:主清单挑码率最高的子清单');
+        const mk = (key, latency, slow) => ({ key, name: key, vodId: '1', test: 'direct', latency, slow, raw: { site_profile: { tier: 'clean' } } });
+        const lines = [mk('a', 100, true), mk('b', 300, false), mk('c', 400, false)];
+        ok(P.autoPick(lines, 2) === lines[1], 'autoPick:清单最快的那条视频慢 → 挑不慢的');
+        const allSlow = [mk('a', 100, true), Object.assign(mk('s', 50, false), { test: 'server' })];
+        ok(P.autoPick(allSlow, 2) === allSlow[0], 'autoPick:本机测通的全慢 → 照旧挑测通的,不跳到服务器档 / 没测过的');
+        ok(P.orderList([mk('a', 100, true), mk('b', 300, false)])[0].key === 'b', 'orderList:同组里视频慢的排后(出错换线也照这个顺序)');
+    }
+    {
+        const h = { a: 'direct', b: 'direct', c: 'direct' }, t = Date.now();
+        const e = makeEnv({ ls: { donggua_site_health2: JSON.stringify(Object.fromEntries(Object.keys(h).map((k, i) => [k, { latency: 100 + i * 100, testType: 'direct', ts: t }]))) } });
+        const seg = n => '#EXTM3U\n#EXTINF:4,\n' + n + '0.ts\n#EXTINF:4,\n' + n + '1.ts\n#EXTINF:4,\n' + n + '2.ts\n';
+        for (const k of Object.keys(h)) e.route('GET', 'https://' + k + '/1.m3u8', () => ({ body: seg(k) }));
+        // a:清单最快,分片 100KB/s(这片 1MB / 4 秒 ≈ 244KB/s 码率)→ 慢;b:2.5MB/s → 快;c 不用测
+        e.route('GET', 'https://a/a1.ts', () => ({ chunks: [[5, 40000], [1005, 142400]], total: 1000000, delay: 1100, body: '' }));
+        e.route('GET', 'https://b/b1.ts', () => ({ chunks: [[5, 40000], [205, 560000]], total: 1000000, delay: 300, body: '' }));
+        const mkS = k => ({ vod_id: 1, vod_name: 'T', site_key: k, site_name: k.toUpperCase(), vod_play_url: '第1集$https://' + k + '/1.m3u8', site_profile: { tier: 'clean' } });
+        const w = e.P.workFromGroup({ name: 'T', sources: ['a', 'b', 'c'].map(mkS) });
+        let ups = 0;
+        const live = segLive(e);
+        await e.api.testLines(w, () => { ups++; }, { video: true }).done;
+        const L = k => w.lines.find(l => l.key === k);
+        ok(L('a').slow && L('a').segKBps < 150 && !L('b').slow && L('b').segKBps > 1000, '视频测速:a 清单快但视频跟不上码率 → 视频慢;b 够快', L('a').segKBps + ' / ' + L('b').segKBps);
+        ok(live.max === 1 && live.n === 0 && live.seen === 2, '一次测 2 条:分片排队一条条拉(两条一起拉分的是本机带宽,各自只量到一份 → 好线路被记成视频慢)', live);
+        ok(w.lines[e.api.bestLine(w)].key === 'b', 'bestLine:不挑视频慢的 a,挑 b');
+        ok(!e.reqs(/https:\/\/c\//).length, '挑出来的那条(b)实测够快就停,c 不拉');
+        ok(e.reqs(/a1\.ts/).length === 1 && !e.reqs(/a0\.ts|a2\.ts/).length, '拉的是清单中间那片');
+        const sc = JSON.parse(e.store.donggua_seg_speed || '{}');
+        ok(sc.a && sc.b && sc.a.need >= 230 && sc.a.need <= 250 && !sc.c, '结果按站存(donggua_seg_speed),码率按这片大小 / 时长算', JSON.stringify(sc));
+        // 1 小时内再开:直接套用,不再拉分片;过了 1 小时重测
+        const n0 = e.requests.length;
+        const w2 = e.P.workFromGroup({ name: 'T', sources: ['a', 'b', 'c'].map(mkS) });
+        await e.api.testLines(w2, null, { video: true }).done;
+        ok(w2.lines.find(l => l.key === 'a').slow && !e.requests.slice(n0).some(r => /\.ts$/.test(r.url)), '1 小时内:套用缓存的视频测速,不再拉分片');
+        sc.a.ts = sc.b.ts = Date.now() - 3601 * 1000; e.store.donggua_seg_speed = JSON.stringify(sc);
+        const n1 = e.requests.length;
+        const w3 = e.P.workFromGroup({ name: 'T', sources: ['a', 'b', 'c'].map(mkS) });
+        await e.api.testLines(w3, null, { video: true }).done;
+        ok(e.requests.slice(n1).some(r => /a1\.ts/.test(r.url)), '过了 1 小时(比如白天测的到了晚上):重测');
+        // 不在详情页了(开播 / 返回):一条分片都不拉
+        const e2 = makeEnv({ ls: { donggua_site_health2: e.store.donggua_site_health2 } });
+        for (const k of Object.keys(h)) e2.route('GET', 'https://' + k + '/', () => ({ body: seg(k) }));
+        const w4 = e2.P.workFromGroup({ name: 'T', sources: ['a', 'b', 'c'].map(mkS) });
+        await e2.api.testLines(w4, null, { video: true, alive: () => false }).done;
+        ok(!e2.reqs(/\.ts$/).length && !e2.reqs(/m3u8/).length, '离开详情页(开播 / 返回)就不测视频,不和播放抢带宽');
+        // 没开 video(别的地方调 testLines):照旧只测清单
+        const e3 = makeEnv({ ls: { donggua_site_health2: e.store.donggua_site_health2 } });
+        await e3.api.testLines(e3.P.workFromGroup({ name: 'T', sources: ['a', 'b'].map(mkS) })).done;
+        ok(!e3.requests.length, '默认不测视频(只有详情页开)');
+    }
+    // 量得准:快线路首字节后不满 50ms 不下结论(旧版 128KB 一到就停、按含首字节等待算 → 越快的线路量出来越慢、被记成视频慢);
+    //   EXT-X-BYTERANGE(整部一个文件)码率按这一段的长度算,不按整个文件的大小(封顶 1500 → 1MB/s 也算慢)
+    {
+        const br = '#EXTM3U\n#EXT-X-VERSION:4\n#EXTINF:4,\n#EXT-X-BYTERANGE:500000@0\nmovie.mp4\n#EXTINF:4,\n#EXT-X-BYTERANGE:500000@500000\nmovie.mp4\n#EXTINF:4,\n#EXT-X-BYTERANGE:500000@1000000\nmovie.mp4\n';
+        const bm = P.midSeg(br, 'https://h/v/index.m3u8');
+        ok(bm.url === 'https://h/v/movie.mp4' && bm.dur === 4 && bm.len === 500000, 'midSeg:EXT-X-BYTERANGE 带上这一段的长度', JSON.stringify(bm));
+        ok(P.midSeg('#EXTM3U\n#EXTINF:4,\na.ts\n', 'https://h/i.m3u8').len === 0, 'midSeg:普通清单 len = 0(照旧用 Content-Length)');
+        const t = Date.now();
+        const e = makeEnv({ ls: { donggua_site_health2: JSON.stringify({ f: { latency: 100, testType: 'direct', ts: t }, r: { latency: 120, testType: 'direct', ts: t } }) } });
+        e.route('GET', 'https://f/1.m3u8', () => ({ body: '#EXTM3U\n#EXTINF:4,\nf0.ts\n#EXTINF:4,\nf1.ts\n#EXTINF:4,\nf2.ts\n' }));
+        e.route('GET', 'https://r/1.m3u8', () => ({ body: br }));
+        // f:首字节 300ms,之后 5MB/s(64KB 一块、12.8ms 一块);这片 4 秒约 1953KB → 码率 488KB/s。旧版量出约 590K/s(< 488×1.3)→ 视频慢
+        e.route('GET', 'https://f/f1.ts', () => ({ chunks: Array.from({ length: 12 }, (_, i) => [Math.round(300 + i * 12.8), 65536 * (i + 1)]), total: 2000000, delay: 3000, body: '' }));
+        // r:600MB 的整部文件,1MB/s;这一段 500000 字节 / 4 秒 ≈ 122KB/s
+        e.route('GET', 'https://r/movie.mp4', () => ({ chunks: [[100, 40000], [600, 552000]], total: 600 * 1024 * 1024, delay: 3000, body: '' }));
+        const mkS = k => ({ vod_id: 1, vod_name: 'T', site_key: k, site_name: k.toUpperCase(), vod_play_url: '第1集$https://' + k + '/1.m3u8', site_profile: { tier: 'clean' } });
+        const w = e.P.workFromGroup({ name: 'T', sources: ['f', 'r'].map(mkS) });
+        await e.api.testLines(w, null, { video: true }).done;
+        const L = k => w.lines.find(l => l.key === k);
+        ok(!L('f').slow && L('f').segKBps >= 1000, '快线路(5MB/s、首字节 300ms):首字节后满 50ms 才下「快」的结论,不被记成视频慢', L('f').segKBps + ' / 码率 ' + L('f').segNeed);
+        ok(e.reqs(/movie\.mp4/).length === 1 && !L('r').slow && L('r').segNeed === 122, 'BYTERANGE 线路 1MB/s:码率按这一段算(122KB/s),跟得上', L('r').segKBps + ' / 码率 ' + L('r').segNeed);
+    }
+    // 第一次 progress 就攒了 ≥512KB(首字节后还不到 50ms)也不马上停:旧版按含首字节等待算 600KB / 0.5 秒 ≈ 1172K/s,码率 1465 时记成视频慢
+    {
+        const e = makeEnv({ ls: { donggua_site_health2: JSON.stringify({ h: { latency: 100, testType: 'direct', ts: Date.now() } }) } });
+        e.route('GET', 'https://h/1.m3u8', () => ({ body: '#EXTM3U\n#EXTINF:4,\nh0.ts\n#EXTINF:4,\nh1.ts\n#EXTINF:4,\nh2.ts\n' }));
+        e.route('GET', 'https://h/h1.ts', () => ({ chunks: [[500, 600000], [700, 1200000]], total: 6000000, delay: 3000, body: '' }));
+        const w = e.P.workFromGroup({ name: 'T', sources: [{ vod_id: 1, vod_name: 'T', site_key: 'h', site_name: 'H', vod_play_url: '第1集$https://h/1.m3u8', site_profile: { tier: 'clean' } }] });
+        await e.api.testLines(w, null, { video: true }).done;
+        const l = w.lines[0];
+        ok(l.segNeed === 1465 && !l.slow && l.segKBps >= 2000, '第一次 progress 就到 512KB 以上:等首字节后满 50ms 再算(按之后的速度),高码率线路不被记成视频慢', l.segKBps + ' / 码率 ' + l.segNeed);
+    }
+    // 自动选最快:前 6 条都测(不在中途停),挑最快的;差不多快时按分级挑
+    {
+        const t = Date.now();
+        const keys = ['a', 'b', 'c'];
+        const e = makeEnv({ ls: { donggua_site_health2: JSON.stringify(Object.fromEntries(keys.map((k, i) => [k, { latency: 100 + i * 100, testType: 'direct', ts: t }]))) } });
+        const seg = n => '#EXTM3U\n#EXTINF:4,\n' + n + '0.ts\n#EXTINF:4,\n' + n + '1.ts\n#EXTINF:4,\n' + n + '2.ts\n';
+        for (const k of keys) e.route('GET', 'https://' + k + '/1.m3u8', () => ({ body: seg(k) }));
+        // a 慢(100KB/s);b 1MB/s;c 2.5MB/s —— 普通模式挑到 b(不慢)就停了,c 不会测;自动选最快要测到 c 并挑它
+        e.route('GET', 'https://a/a1.ts', () => ({ chunks: [[5, 40000], [1005, 142400]], total: 1000000, delay: 1100, body: '' }));
+        e.route('GET', 'https://b/b1.ts', () => ({ chunks: [[5, 40000], [505, 560000]], total: 1000000, delay: 600, body: '' }));
+        e.route('GET', 'https://c/c1.ts', () => ({ chunks: [[5, 40000], [205, 560000]], total: 1000000, delay: 300, body: '' }));
+        const mkS = k => ({ vod_id: 1, vod_name: 'T', site_key: k, site_name: k.toUpperCase(), vod_play_url: '第1集$https://' + k + '/1.m3u8', site_profile: { tier: 'clean' } });
+        const w = e.P.workFromGroup({ name: 'T', sources: keys.map(mkS) });
+        let fired = 0;
+        const live = segLive(e);
+        await e.api.testLines(w, null, { video: true, fastest: true, onFastest: () => { fired++; } }).done;
+        ok(fired === 1, '自动选最快:测完调一次 onFastest(详情页据此换线 / 接着播)');
+        ok(live.max === 1 && live.seen === 3, '自动选最快(两个 worker):分片照样一条条拉', live);
+        ok(/FAST_N = 6, FAST_MS = 8000;/.test(API_JS) && /if \(!queue\.length \|\| !alive\(\) \|\| now\(\) >= end\) return null;/.test(API_JS) &&
+            /Promise\.race\(\[Promise\.all\(\[worker\(\), worker\(\)\]\), new Promise\(function \(r\) \{ t = setTimeout\(r, FAST_MS\); \}\)\]\)/.test(API_JS),
+            '自动选最快:排队拉以后 6 条可能要十几秒 —— 8 秒到了不再开新的、也不等还在测的(和网页版同一条)');
+        ok(['a1', 'b1', 'c1'].every(n => e.reqs(new RegExp(n + '\\.ts')).length === 1), '前几条都测,不像普通模式挑到不慢的就停');
+        const L = k => w.lines.find(l => l.key === k);
+        ok(w.lines[e.api.fastestLine(w)].key === 'c' && L('a').slow, 'fastestLine:挑实测最快的 c(a 慢的不算)', w.lines.map(l => l.key + ':' + l.segKBps).join(' '));
+        const P = e.P;
+        const mk = (key, kbps, tier) => ({ key, name: key, vodId: '1', test: 'direct', latency: 200, segKBps: kbps, segNeed: 200, slow: false, raw: { site_profile: { tier } } });
+        const tie = { lines: [mk('wm', 1000, 'ads'), mk('cl', 950, 'clean')] };
+        ok(tie.lines[e.api.fastestLine(tie)].key === 'cl', 'fastestLine:差不到 15% 时按分级挑(无广告 950 胜有水印 1000)');
+        ok(e.api.fastestLine({ lines: [Object.assign(mk('x', 100, 'clean'), { slow: true })] }) === -1, 'fastestLine:全慢 / 没测出来 → -1(照常的挑法)');
+        ok(P.segRunFastest && typeof e.api.autoFastest === 'function', '导出齐全');
+        // 开关:本机记住,没开同步不推
+        ok(e.api.autoFastest() === false, '默认关');
+        e.api.setAutoFastest(true);
+        ok(e.store.donggua_auto_fastest === 'true' && e.api.autoFastest() === true && !e.reqs(/settings\/push/).length, '打开:本机记住;没登录同步账号不推');
+    }
+    {
+        // 登录了同步账号:开关推到账号设置;启动时拉回来
+        const e = makeEnv({ ls: { emax_auth_hash: 'tok123', emax_auth_type: 'password' } });
+        e.route('GET', '/api/config', () => ({ body: { sync_enabled: true, favorites_enabled: true } }));
+        e.route('GET', '/api/history/pull', () => ({ body: { sync_enabled: true, history: [], deleted: [] } }));
+        e.route('GET', '/api/favorites', () => ({ body: { enabled: true, items: [] } }));
+        e.route('GET', '/api/settings/pull', () => ({ body: { sync_enabled: true, settings: { autoFastest: true } } }));
+        const pushes = [];
+        e.route('POST', '/api/settings/push', (req) => { pushes.push(req.body); return { body: { sync_enabled: true, saved: 1 } }; });
+        await e.api.init();
+        await sleep(30);
+        ok(e.store.donggua_auto_fastest === 'true' && e.api.autoFastest() === true, '登录了:启动时从账号设置拉回「自动选最快」');
+        e.api.setAutoFastest(false);
+        await sleep(10);
+        ok(pushes.length === 1 && pushes[0].settings.autoFastest === false && pushes[0].token === 'tok123', '登录了:点开关推到账号设置(user_settings.autoFastest)', JSON.stringify(pushes));
     }
 
     // 选集 / 直播 / 联想
@@ -759,6 +920,281 @@ console.log('③ server.js /api/tv/suggest');
     same(['qyn', ' 庆余年 ', '庆余年：第二季', 'a'.repeat(21), '<script>', '', null, ['x'], 'ABC123'].map(C.tvSugQuery), ['qyn', '庆余年', '庆余年第二季', '', '', '', '', '', 'ABC123'], '输入只认字母 / 数字 / 汉字,≤20 字(空格和常见标点先去掉)');
     ok(C.tvSugClean('<b>庆余年</b> 第二季 全集') === '庆余年 第二季' && C.tvSugClean('全集') === '全集', '清洗:去标签;整串都是"尾巴"时原样留着');
 }
+
+console.log('④ 详情页 detail.js:自动选最快 / 换线(假 DOM + 假 TV,测速结果由测试按顺序喂)');
+await (async () => {
+    // ---- 极简 DOM:够 detail.js 用(innerHTML 解析、class / 属性 / 后代选择器、closest、事件冒泡)----
+    const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+    const unesc = s => s.replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]);
+    const VOID = new Set(['img', 'br', 'input', 'hr']);
+    const comp = s => { const c = { tag: null, cls: [], at: [] }, re = /\.([-\w]+)|\[([-\w]+)(?:="([^"]*)")?\]|([a-zA-Z][a-zA-Z0-9]*)/g; let m; while ((m = re.exec(s))) { if (m[1]) c.cls.push(m[1]); else if (m[2]) c.at.push([m[2], m[3]]); else c.tag = m[4].toLowerCase(); } return c; };
+    const one = (el, c) => el.tagName !== '#text' && (!c.tag || el.tagName === c.tag) && c.cls.every(k => el.classList.contains(k)) && c.at.every(([k, v]) => v === undefined ? el.hasAttribute(k) : el.getAttribute(k) === v);
+    const matches = (el, sel) => {
+        const parts = sel.trim().split(/\s+/).map(comp);
+        if (!one(el, parts[parts.length - 1])) return false;
+        let x = el.parentNode;
+        for (let i = parts.length - 2; i >= 0; i--) { while (x && !one(x, parts[i])) x = x.parentNode; if (!x) return false; x = x.parentNode; }
+        return true;
+    };
+    class FEl {
+        constructor(tag, attrs, text) { this.tagName = tag; this.attrs = attrs || {}; this.kids = []; this.parentNode = null; this.ls = {}; this.style = {}; this.text = text || ''; }
+        get className() { return this.attrs.class || ''; }
+        set className(v) { this.attrs.class = String(v); }
+        get classList() {
+            const self = this, list = () => self.className.split(/\s+/).filter(Boolean);
+            return {
+                contains: c => list().includes(c),
+                add: c => { if (!list().includes(c)) self.className = list().concat(c).join(' '); },
+                remove: c => { self.className = list().filter(x => x !== c).join(' '); },
+                toggle: (c, on) => { if (on === undefined) on = !list().includes(c); self.className = list().filter(x => x !== c).concat(on ? [c] : []).join(' '); return on; }
+            };
+        }
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; }
+        setAttribute(k, v) { this.attrs[k] = String(v); }
+        hasAttribute(k) { return this.getAttribute(k) != null; }
+        get firstChild() { return this.kids[0] || null; }
+        appendChild(c) { if (c.parentNode) c.parentNode.removeChild(c); c.parentNode = this; this.kids.push(c); return c; }
+        removeChild(c) { const i = this.kids.indexOf(c); if (i >= 0) this.kids.splice(i, 1); c.parentNode = null; return c; }
+        _wipe() { for (const c of this.kids) c.parentNode = null; this.kids = []; this.text = ''; }   // 不叫 clear:ui.js 的海报墙会在元素上挂自己的 clear()
+        set innerHTML(h) {
+            this._wipe();
+            const re = /<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)((?:\s+[^\s=>/]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g;
+            let cur = this, m;
+            while ((m = re.exec(String(h)))) {
+                if (m[1]) { if (cur !== this) cur = cur.parentNode; continue; }
+                if (m[5]) { cur.appendChild(new FEl('#text', null, unesc(m[5]))); continue; }
+                const attrs = {}, ar = /([^\s=>/]+)(?:="([^"]*)")?/g; let a;
+                while ((a = ar.exec(m[3] || ''))) attrs[a[1]] = a[2] == null ? '' : unesc(a[2]);
+                const el = cur.appendChild(new FEl(m[2].toLowerCase(), attrs));
+                if (!VOID.has(el.tagName) && !m[4]) cur = el;
+            }
+        }
+        set textContent(t) { this._wipe(); this.text = String(t); }
+        get textContent() { return this.text + this.kids.map(c => c.textContent).join(''); }
+        contains(x) { for (; x; x = x.parentNode) if (x === this) return true; return false; }
+        addEventListener(ev, f) { (this.ls[ev] = this.ls[ev] || []).push(f); }
+        removeEventListener() { }
+        querySelectorAll(sel) { const out = [], walk = el => { for (const c of el.kids) { if (matches(c, sel)) out.push(c); walk(c); } }; walk(this); return out; }
+        querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+        closest(sel) { for (let x = this; x; x = x.parentNode) if (x.tagName !== '#text' && matches(x, sel)) return x; return null; }
+    }
+    const DET_JS = fs.readFileSync(path.join(ROOT, 'public/tv/detail.js'), 'utf8');
+    const mkEps = (n, pre) => (pre || []).concat(Array.from({ length: n }, (_, i) => '第' + (i + 1) + '集')).map(name => ({ name, url: 'u' }));
+    // lines:[{ name, eps, defer }];defer = 这条线路的集数要现拉(收藏 / 历史快照没带 vod_play_url),测试里 D.res(i) 才回来
+    const openDetail = (o) => {
+        const D = { goes: [], toasts: [], stack: [{ name: 'detail' }], clock: 0, seq: 0, timers: new Map(), res: {} };
+        const body = new FEl('body');
+        const fire = (el, type) => { const ev = { type, target: el }; for (let x = el; x; x = x.parentNode) (x.ls[type] || []).slice().forEach(f => f(ev)); };
+        let cur = null;
+        const work = { title: '测试剧', lines: o.lines.map((l, i) => ({ name: l.name, key: 'k' + i, test: 'direct', latency: 200 + i * 100, eps: l.defer ? null : l.eps })) };
+        work.lines.forEach((l, i) => { if (o.lines[i].defer) l._p = new Promise(r => { D.res[i] = () => { l.eps = o.lines[i].eps; r(l.eps); }; }); });
+        const TV = {
+            screen(name, f) { D.factory = f; },
+            el(html) { const d = new FEl('div'); d.innerHTML = String(html).replace(/^\s+/, ''); return d.firstChild; },
+            $: (sel, root) => (root || body).querySelector(sel),
+            $$: (sel, root) => (root || body).querySelectorAll(sel),
+            on(el, ev, fn) { el.addEventListener(ev, fn); return el; },
+            each(a, f) { for (let i = 0; i < (a ? a.length : 0); i++) f(a[i], i); },
+            esc: s => s == null ? '' : String(s).replace(/[&<>"']/g, c => ESC[c]),
+            fmtTime: t => String(t),
+            focus(el) { if (!el) return; cur = el; fire(el, 'tvfocus'); },
+            focused: () => (cur && body.contains(cur) ? cur : null),
+            focusFirst(root) { const els = root.querySelectorAll('.f'); if (!els.length) return false; TV.focus(els.find(e => e.hasAttribute('data-first')) || els.find(e => e.classList.contains('on')) || els[0]); return true; },
+            current: () => D.stack[D.stack.length - 1],
+            go(name, params) { D.goes.push({ name, line: params.line, ep: params.ep }); D.stack.push({ name }); },
+            toast(m) { D.toasts.push(m); },
+            layer(el, opt) { body.appendChild(el); return { close() { body.removeChild(el); if (opt && opt.onClose) opt.onClose(); } }; },
+            ui: { loading: t => '<div class="ld">' + TV.esc(t || '') + '</div>' },
+            api: {
+                lastWatch: () => null, isFav: () => false, orderLines() { }, getResume: () => 0,
+                matchEp: (line, name, fb) => { const i = (line.eps || []).findIndex(e => e.name === name); return i >= 0 ? i : fb; },
+                loadEps: (line) => line._p || Promise.resolve(line.eps || []),
+                autoFastest: () => o.autoFastest !== false, bestLine: () => o.best, fastestLine: () => o.fastest,
+                // 测速缓存都在(1 小时内开过同站的片):testLines 当场回一次 onUpdate(null, false);onFastest / 测完由测试按顺序喂
+                testLines(w, onUpdate, opts) { D.onUpdate = onUpdate; D.topts = opts; if (o.warm) onUpdate(null, false); return { cancel() { } }; }
+            }
+        };
+        const later = (f, ms, every) => { const id = ++D.seq; D.timers.set(id, { f, at: D.clock + (+ms || 0), every }); return id; };
+        vm.runInNewContext(DET_JS, { window: { TV }, setTimeout: (f, ms) => later(f, ms, 0), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: id => D.timers.delete(id), clearInterval: id => D.timers.delete(id) }, { filename: 'detail.js' });
+        const scr = D.factory(Object.assign({ work }, o.params || {}), {});
+        body.appendChild(scr.el);
+        if (!TV.focused()) TV.focusFirst(scr.el);
+        D.advance = async (ms) => {
+            const end = D.clock + ms;
+            for (; ;) {
+                let best = null, bid = 0;
+                for (const [id, t] of D.timers) if (t.at <= end && (!best || t.at < best.at)) { best = t; bid = id; }
+                if (!best) break;
+                D.clock = best.at;
+                if (best.every) best.at += best.every; else D.timers.delete(bid);
+                best.f();
+                await sleep(0);
+            }
+            D.clock = end;
+        };
+        Object.assign(D, { TV, body, el: scr.el, scr, fire, work, $: sel => TV.$(sel, scr.el), lineBtn: () => TV.$('[data-act="lines"]', scr.el).textContent });
+        return D;
+    };
+    {
+        // #13:缓存都在 → testLines 先按延迟换到 B,接着 onFastest 换到最快的 C,最后的 onUpdate(null, true) 不能再按延迟换回 B;
+        //       C 的集数要现拉时,开播那次(autoplay 记下的)不能被换回去弄丢
+        const d = openDetail({ warm: true, best: 1, fastest: 2, params: { autoplay: true }, lines: [{ name: 'A', eps: mkEps(3) }, { name: 'B', eps: mkEps(3) }, { name: 'C', eps: mkEps(3), defer: true }] });
+        await sleep(0);
+        ok(/B/.test(d.lineBtn()) && d.toasts.includes('正在找最快的线路…') && !d.goes.length, '测完前:先按延迟换到 B(fastestLine 测不出来时的兜底),开播等测完', d.lineBtn());
+        d.topts.onFastest();
+        d.onUpdate(null, true);
+        await sleep(0);
+        d.res[2]();
+        await sleep(0); await sleep(0);
+        ok(/C/.test(d.lineBtn()), '自动选最快挑的 C 不被测完的那次 onUpdate 按延迟换回 B', d.lineBtn());
+        ok(d.toasts.includes('换到最快的线路「C」'), '提示换到最快的线路');
+        same(d.goes, [{ name: 'player', line: 2, ep: 0 }], '等着的那次开播没丢:C 的集数读完就在 C 上播');
+    }
+    {
+        // #14:集数格里挑着集时自动选最快晚到(冷缓存常 8~20 秒)→ 换线重画格子后焦点放回同一集,不丢焦点
+        const lines = [{ name: 'A', eps: mkEps(100) }, { name: 'C', eps: mkEps(100, ['预告']), defer: true }];
+        const d = openDetail({ best: 0, fastest: 1, lines });
+        await sleep(0);   // 首屏集数读完画格子
+        d.TV.focus(d.$('.dt-ranges .chip[data-r="2"]'));   // 移到 61-90 那块
+        const ep = d.$('.dt-grid .ep[data-ep="64"]');
+        ok(!!ep && ep.textContent === '65', '区间切到 61-90,格子里有第 65 集');
+        d.TV.focus(ep);
+        d.topts.onFastest();
+        ok(d.TV.focused() === null, '换线读集数时旧格子没了(焦点暂时没地方)');
+        d.res[1]();
+        await sleep(0); await sleep(0);
+        const f = d.TV.focused();
+        ok(/C/.test(d.lineBtn()) && !!f && f.getAttribute('data-ep') === '65' && f.textContent === '65', '读完:焦点回到新线路上同名的第 65 集(C 前面多一集预告,按集名对位),区间跟着切', f && [f.getAttribute('data-ep'), f.textContent]);
+        ok(!!d.$('.dt-ranges .chip.on[data-r="2"]'), '区间标签跟着亮在 61-90');
+        // 读集数的时候用户已经按方向键回到按钮行:不抢回来
+        const d2 = openDetail({ best: 0, fastest: 1, lines });
+        await sleep(0);   // 首屏集数读完画格子
+        d2.TV.focus(d2.$('.dt-grid .ep[data-ep="3"]'));
+        d2.topts.onFastest();
+        const play = d2.$('[data-act="play"]');
+        d2.TV.focus(play);
+        d2.res[1]();
+        await sleep(0); await sleep(0);
+        ok(!!d2.TV.focused() && d2.TV.focused().getAttribute('data-act') === 'play', '读集数时焦点已经挪到播放键:不抢回选集(按钮行重画后还在播放键)', d2.TV.focused() && d2.TV.focused().attrs);
+        // 焦点在区间标签上:回到原来那块(31-60),不跳回「当前集」那块(没看过 = 1-30)
+        const d3 = openDetail({ best: 0, fastest: 1, lines });
+        await sleep(0);   // 首屏集数读完画格子
+        d3.TV.focus(d3.$('.dt-ranges .chip[data-r="1"]'));
+        d3.topts.onFastest();
+        d3.res[1]();
+        await sleep(0); await sleep(0);
+        const f3 = d3.TV.focused(), g3 = d3.$('.dt-grid .ep');
+        ok(!!f3 && f3.getAttribute('data-r') === '1' && f3.classList.contains('on') && !!g3 && g3.getAttribute('data-ep') === '30', '焦点在区间标签 31-60 上:换线后还在 31-60(亮着),格子也是 31-60', [f3 && f3.attrs, g3 && g3.attrs]);
+        // 新线路集数少:原来那块没了 → 落在最后一块(91-100 → 新线路 70 集的 61-70)
+        const d4 = openDetail({ best: 0, fastest: 1, lines: [{ name: 'A', eps: mkEps(100) }, { name: 'C', eps: mkEps(70), defer: true }] });
+        await sleep(0);
+        d4.TV.focus(d4.$('.dt-ranges .chip[data-r="3"]'));
+        d4.topts.onFastest();
+        d4.res[1]();
+        await sleep(0); await sleep(0);
+        const f4 = d4.TV.focused(), g4 = d4.$('.dt-grid .ep');
+        ok(!!f4 && f4.getAttribute('data-r') === '2' && f4.textContent === '61-70' && !!g4 && g4.getAttribute('data-ep') === '60', '新线路集数少、原来那块没了:落在最后一块 61-70', [f4 && f4.attrs, g4 && g4.attrs]);
+    }
+    {
+        // 等测完的时候自己挑了线路、直接播了:测完(或 15 秒到了)不能再开一个播放器
+        const d = openDetail({ best: 0, fastest: 0, params: { autoplay: true }, lines: [{ name: 'A', eps: mkEps(3) }, { name: 'B', eps: mkEps(3) }] });
+        ok(d.toasts.includes('正在找最快的线路…') && !d.goes.length, '开了自动选最快:先等测完');
+        d.fire(d.$('[data-act="lines"]'), 'tvok');
+        d.fire(d.TV.$('.lp-i[data-l="1"]', d.body), 'tvok');
+        await sleep(0);
+        d.fire(d.$('[data-act="play"]'), 'tvok');
+        await sleep(0);
+        same(d.goes, [{ name: 'player', line: 1, ep: 0 }], '自己挑了 B 按播放:直接在 B 上播');
+        d.topts.onFastest();
+        await d.advance(16000);
+        await sleep(0);
+        same(d.goes, [{ name: 'player', line: 1, ep: 0 }], '之后测完 / 等满 15 秒:不再开第二个播放器');
+    }
+    {
+        // 自动选最快关着(默认)、没看过、起播线路还没定(最好的不是第一条):等的 3.5 秒里用户自己按了播放 → 只开一个播放器;
+        //   按完很快返回到这页,3.5 秒到了也不再自动开
+        const lines = [{ name: 'A', eps: mkEps(3) }, { name: 'B', eps: mkEps(3) }];
+        const d = openDetail({ autoFastest: false, best: 1, fastest: -1, params: { autoplay: true }, lines });
+        await sleep(0);
+        ok(!d.goes.length && !d.toasts.includes('正在找最快的线路…'), '自动选最快关着:先等起播线路定下来(最多 3.5 秒)');
+        d.fire(d.$('[data-act="play"]'), 'tvok');
+        await sleep(0);
+        same(d.goes, [{ name: 'player', line: 0, ep: 0 }], '等的时候按了播放:马上播');
+        await d.advance(1000);
+        d.stack.pop(); d.scr.onShow(true);   // 返回到详情页
+        await d.advance(3000);
+        same(d.goes, [{ name: 'player', line: 0, ep: 0 }], '3.5 秒到了:不再自动开第二个播放器(返回到这页也不开)');
+        // 没按:3.5 秒到了照常自动开播一次
+        const d2 = openDetail({ autoFastest: false, best: 1, fastest: -1, params: { autoplay: true }, lines });
+        await sleep(0);
+        await d2.advance(3400);
+        ok(!d2.goes.length, '没按:3.5 秒内还在等');
+        await d2.advance(1000);
+        await d2.advance(5000);
+        same(d2.goes, [{ name: 'player', line: 0, ep: 0 }], '没按:3.5 秒到了自动开播,只开一次');
+    }
+    // —— ④b 搜索结果流式画墙(search.js + 真 ui.js):每一批都按线路数重排,前 N 部不一定还是墙上那 N 部 ——
+    //   以前按位置截(results.slice(墙上张数)):重排后重复画已经在墙上的、漏掉排到前面的;先到的站只带 1 条线路,卡片一直写「1 线」
+    {
+        const UI_JS = fs.readFileSync(path.join(ROOT, 'public/tv/ui.js'), 'utf8');
+        const SR_JS = fs.readFileSync(path.join(ROOT, 'public/tv/search.js'), 'utf8');
+        const body = new FEl('body');
+        let factory = null, partialCb = null, resolveFinal = null, opened = null;
+        const store = {};
+        const TV = {
+            screen(name, f) { if (name === 'search') factory = f; },
+            el(html) { const d = new FEl('div'); d.innerHTML = String(html).replace(/^\s+/, ''); return d.firstChild; },
+            $: (sel, root) => (root || body).querySelector(sel),
+            on(el, ev, fn) { el.addEventListener(ev, fn); return el; },
+            each(a, f) { for (let i = 0; i < (a ? a.length : 0); i++) f(a[i], i); },
+            esc: s => s == null ? '' : String(s).replace(/[&<>"']/g, c => ESC[c]),
+            lazy() { }, focused: () => null, focusFirst: () => false, back() { }, openItem(it) { opened = it; }, noBackKey: false,
+            store: { get: (k, d) => (k in store ? store[k] : d), set: (k, v) => { store[k] = v; }, del: k => { delete store[k]; } },
+            api: {
+                workCard: w => ({ title: w.title, badge: w.lines.length + ' 线', kind: 'work', work: w, key: 'work:' + w.key }),
+                searchWorks: (word, onPartial) => new Promise(r => { partialCb = onPartial; resolveFinal = r; }),
+                suggest: () => Promise.resolve([]), hotWords: () => Promise.resolve([]),
+            },
+        };
+        const doc = { createElement: () => new FEl('div') };
+        vm.runInNewContext(UI_JS, { window: { TV }, document: doc }, { filename: 'ui.js' });
+        vm.runInNewContext(SR_JS, { window: { TV }, document: doc, setTimeout: () => 0, clearTimeout() { } }, { filename: 'search.js' });
+        const scr = factory({ q: '不为人知的故事' });
+        body.appendChild(scr.el);
+        const mk = (key, n) => ({ key, title: key, lines: Array.from({ length: n }, (_, i) => ({ key: key + i })) });
+        const setN = (w, n) => { w.lines = mk(w.key, n).lines; };   // 同一个作品对象(api.js mergeWorks 跨批保持同一个对象)
+        const A = mk('A', 1), B = mk('B', 1), C = mk('C', 1);
+        const view = () => TV.$('.wall', scr.el).querySelectorAll('.card').map(c => c.querySelector('.nm').textContent + ':' + c.querySelector('.badge').textContent);
+        partialCb([A]);
+        same(view(), ['A:1 线'], '搜索流式:第一批只有 A(1 条线路)');
+        setN(A, 3); setN(B, 5);
+        partialCb([B, A]);   // 第二批:A 补到 3 条、B 新来 5 条 → 按线路数重排成 [B, A]
+        same(view(), ['A:3 线', 'B:5 线'], '搜索流式:重排后不重复画 A、也不漏 B,A 的线路数跟着更新');
+        setN(A, 24); setN(C, 2);
+        resolveFinal([A, B, C]);
+        await sleep(0); await sleep(0);
+        same(view(), ['A:24 线', 'B:5 线', 'C:2 线'], '搜索流式:最终结果一部一张、线路数都是最新的');
+        ok(TV.$('.sres-t .dim', scr.el).textContent === '共 3 部', '搜索流式:标题写「共 3 部」', TV.$('.sres-t .dim', scr.el).textContent);
+        const cA = TV.$('.wall', scr.el).querySelectorAll('.card')[0];
+        let ev = { type: 'tvok', target: cA };
+        for (let x = cA; x; x = x.parentNode) (x.ls.tvok || []).forEach(f => f(ev));
+        ok(opened && opened.work === A && opened.work.lines.length === 24, '搜索流式:点开的卡片拿到的是最新的作品(24 条线路)', opened && opened.work.lines.length);
+        // 同名作品线路一多按年份重新拆开、换了 key:墙上旧 key 的卡片不能留着(以前多一张「1 线」的空壳,标题却写「共 N 部」)
+        {
+            const scr2 = factory({ q: '同名' });
+            body.appendChild(scr2.el);
+            const X = mk('X', 1), X26 = mk('X|2026', 36), X19 = mk('X|2019', 2), Y = mk('Y', 3);
+            X26.title = X19.title = 'X';
+            const view2 = () => TV.$('.wall', scr2.el).querySelectorAll('.card').map(c => c.querySelector('.nm').textContent + ':' + c.querySelector('.badge').textContent);
+            partialCb([X, Y]);
+            same(view2(), ['X:1 线', 'Y:3 线'], '搜索流式(拆分):第一批 X 还没按年份拆');
+            resolveFinal([X26, Y, X19]);
+            await sleep(0); await sleep(0);
+            same(view2(), ['X:36 线', 'Y:3 线', 'X:2 线'], '搜索流式(拆分):X 按年份拆开后旧卡片不留,墙上和结果一一对应');
+            ok(TV.$('.sres-t .dim', scr2.el).textContent === '共 3 部' && TV.$('.wall', scr2.el).querySelectorAll('.card').length === 3, '搜索流式(拆分):卡片数 = 「共 3 部」');
+        }
+    }
+})();
 
 console.log(fail ? `\nFAILED: ${pass} passed, ${fail} failed` : `\nALL PASSED: ${pass} passed, 0 failed`);
 process.exit(fail ? 1 : 0);

@@ -124,6 +124,20 @@ function userIdentity(token, label) {
     if (token && String(token).startsWith('v2board_')) return 'v2board用户#' + String(token).slice(8, 16);
     return (token ? String(token).slice(0, 12) : '匿名');
 }
+// 后台显示用的邮箱(label)只认机场令牌自己的:机场令牌 = 'v2board_' + sha256(登录邮箱小写),算得上才收,其它一律不记。
+//   以前照收客户端发来的 label:同一台设备退出机场账号、再用独立密码登录,浏览器里残留的邮箱跟着历史同步/求片发上来,
+//   别人的邮箱就贴到了独立密码那一行(后台显示成「某某邮箱 · 独立密码」);也能随手给自己那行冒充任意邮箱。
+function v2bLabelOf(token, label) {
+    if (typeof token !== 'string' || !token.startsWith('v2board_') || label == null) return '';
+    const raw = String(label), t = raw.trim();
+    if (!t || raw.length > 320) return '';
+    const h = token.slice(8);
+    // 账密登录按输入原样(没 trim)小写算令牌,/check 按面板返回的邮箱 trim 后算 —— 两种都认
+    for (const s of (t === raw ? [t] : [t, raw])) {
+        if (crypto.createHash('sha256').update(s.toLowerCase()).digest('hex') === h) return t;
+    }
+    return '';
+}
 
 // 远程配置URL
 const REMOTE_DB_URL = process.env['REMOTE_DB_URL'] || '';
@@ -147,18 +161,13 @@ const LIVE_M3U_IPTVORG = process.env['LIVE_M3U_IPTVORG'] || 'https://iptv-org.gi
 const LIVE_M3U_ZHO = process.env['LIVE_M3U_ZHO'] || 'https://iptv-org.github.io/iptv/languages/zho.m3u';
 // 自定义上游(可选)：用户有付费 IPTV 的 m3u 可设 LIVE_M3U_EXTRA(逗号分隔多个)，并入合并 → 能播什么由它决定。
 const LIVE_M3U_EXTRA = (process.env['LIVE_M3U_EXTRA'] || '').split(',').map(s => s.trim()).filter(Boolean);
-// 🏀 免费 CCTV5 / CCTV5+：第三方 redirector → 咪咕(migu)源。https + ACAO:*，海外【直连】可播
-//    (实测返回真 TS 分段、media-seq 实时递增，非 catvod 那种 backup 待机台)。仅这两个体育频道稳定可用——其余 /cctv/N 皆 404。
-//    放在合并最前 → 与上游同名 CCTV5/CCTV5+ 归并时其 https 线路(rank0)排第一被优先播，运营商死源退为兜底。源失效用 LIVE_M3U_DISABLE 连内置一起关。
-const LIVE_KAFEI_GEN = [
-    { name: 'CCTV5', group: '体育', url: 'https://live.666666.zip/cctv/5.m3u8' },
-    { name: 'CCTV5+', group: '体育', url: 'https://live.666666.zip/cctv/5p.m3u8' },
-];
+// 原来内置的免费 CCTV5 / CCTV5+ 源 2026-11-30 域名失效，已删。海外没找到 https + 全程 CORS 的替代
+// (官方 CDN 海外地域封、咪咕 Cloudflare 连不上、能放的都是 http 运营商源)，别再加回死源。
 // 布尔型环境变量：0/false/no/off/空 都算"未开启"——JS 里 "0"/"false" 是 truthy，
 // 用户把 LIVE_TV_DISABLED=0 当"不禁用"填时曾把整个直播关掉(线上事故:首页直播频道消失)。
 const envFlag = (name) => { const v = String(process.env[name] ?? '').trim().toLowerCase(); return v !== '' && v !== '0' && v !== 'false' && v !== 'no' && v !== 'off'; };
 const LIVE_TV_ENABLED = !envFlag('LIVE_TV_DISABLED');
-// LIVE_M3U_DISABLE=1：关掉所有内置上游(vbskycn/iptv-org/国际/内置CCTV5源)，只用 LIVE_M3U_EXTRA 自定义源。
+// LIVE_M3U_DISABLE=1：关掉所有内置上游(vbskycn/iptv-org/国际)，只用 LIVE_M3U_EXTRA 自定义源。
 const LIVE_BUILTIN = !envFlag('LIVE_M3U_DISABLE');
 // 后台验证：每次刷新后通过 worker(http源)/直连(https源)实测每个频道首条线路能否播，标 ok 并把能播的排前。
 // 不删频道(全列出),只标记+排序。设 LIVE_NO_VALIDATE=1 关闭(纯全列出、不打 worker)。
@@ -1941,7 +1950,7 @@ async function fetchLiveUpstream() {
         }
         return '';
     };
-    // LIVE_M3U_DISABLE=1 时只拉 LIVE_M3U_EXTRA，关掉所有内置上游(vbskycn/iptv-org/国际/内置CCTV5源)
+    // LIVE_M3U_DISABLE=1 时只拉 LIVE_M3U_EXTRA，关掉所有内置上游(vbskycn/iptv-org/国际)
     const [vbText, orgText, zhoText, ...extraTexts] = await Promise.all([
         LIVE_BUILTIN ? get([LIVE_M3U_URL, LIVE_M3U_FALLBACK].filter(Boolean)) : Promise.resolve(''),
         LIVE_BUILTIN ? get([LIVE_M3U_IPTVORG].filter(Boolean)) : Promise.resolve(''),
@@ -1959,11 +1968,9 @@ async function fetchLiveUpstream() {
     // 🔞 成人(站长用 LIVE_M3U_ADULT 注入)：归入"成人"分类，受前端 NSFW 过滤控制
     const adultTexts = await Promise.all(LIVE_M3U_ADULT.map(u => get([u])));
     const adultList = adultTexts.flatMap(t => parseM3U(t).map(c => ({ ...c, adult: true })));
-    // 内置免费 CCTV5/5+ 放在最前：与上游同名归并时其 https 线路被优先播(LIVE_M3U_DISABLE 时一并关掉)
-    const kafeiList = LIVE_BUILTIN ? LIVE_KAFEI_GEN : [];
-    const built = buildLiveChannels([kafeiList, ...extraLists, vbList, orgList, zhoList, ...langLists, adultList]);
+    const built = buildLiveChannels([...extraLists, vbList, orgList, zhoList, ...langLists, adultList]);
     const intlN = langLists.reduce((s, l) => s + l.length, 0);
-    console.log(`[直播] 上游拉取：中文 ${vbList.length + orgList.length}${zhoList.length ? '+zho' + zhoList.length : ''}${kafeiList.length ? '+kafei' + kafeiList.length : ''}${LIVE_M3U_EXTRA.length ? '+extra' + extraLists.reduce((s, l) => s + l.length, 0) : ''} + 国际 ${intlN}(${LIVE_LANGS.length}语) + 成人 ${adultList.length} → 合并 ${built.channels.length} 频道 / ${built.groups.length} 类 / ${built.langs.length} 语`);
+    console.log(`[直播] 上游拉取：中文 ${vbList.length + orgList.length}${zhoList.length ? '+zho' + zhoList.length : ''}${LIVE_M3U_EXTRA.length ? '+extra' + extraLists.reduce((s, l) => s + l.length, 0) : ''} + 国际 ${intlN}(${LIVE_LANGS.length}语) + 成人 ${adultList.length} → 合并 ${built.channels.length} 频道 / ${built.groups.length} 类 / ${built.langs.length} 语`);
     // 后台验证(不阻塞返回)：完成后原地标 ok + 重排，并刷新缓存时间戳让客户端 SWR 取到新版
     if (LIVE_VALIDATE && CORS_PROXY_URL) {
         validateLiveChannels(built.channels).then(() => {
@@ -2592,23 +2599,45 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 const REQ_DB_OK = () => cacheManager.type === 'sqlite' && cacheManager.db;
 
 // ========== 用户统计/封禁 助手 ==========
-// 记录用户活跃(last_active)、登录(last_login)、身份标签(label=email)。在历史同步/求片/登录处调用。
+// 记录用户活跃(last_active)、登录(last_login)、身份标签(label=email,只收和机场令牌对得上的,见 v2bLabelOf)。在历史同步/求片/登录处调用。
 function touchUser(token, opts) {
     opts = opts || {};
     if (!REQ_DB_OK() || !token) return;
     try {
         const now = Date.now();
+        const label = v2bLabelOf(token, opts.label) || null;
         const exists = cacheManager.db.prepare('SELECT 1 FROM user_stats WHERE user_token = ?').get(token);
         if (exists) {
             // first_seen 可能为空(后台封禁时给没记录的 token 插的行),第一次真活跃时补上
             cacheManager.db.prepare('UPDATE user_stats SET last_active = ?, first_seen = COALESCE(first_seen, ?), last_login = COALESCE(?, last_login), label = COALESCE(?, label) WHERE user_token = ?')
-                .run(now, now, opts.login ? now : null, (opts.label && String(opts.label).trim()) ? String(opts.label).trim() : null, token);
+                .run(now, now, opts.login ? now : null, label, token);
         } else {
             cacheManager.db.prepare('INSERT INTO user_stats (user_token, label, first_seen, last_login, last_active, banned) VALUES (?, ?, ?, ?, ?, 0)')
-                .run(token, (opts.label && String(opts.label).trim()) ? String(opts.label).trim() : null, now, opts.login ? now : null, now);
+                .run(token, label, now, opts.login ? now : null, now);
         }
     } catch (e) { /* 统计失败不影响主流程 */ }
 }
+// 清掉以前贴错的身份标签:和令牌对不上的 user_stats.label / content_requests.user_label 置空,
+//   后台回落成「独立密码: xxx」/「v2board用户#…」,真机场用户下次同步/登录会按自己的邮箱补回。幂等,每次启动扫一遍(只看有标签的行)。
+function cleanMismatchedLabels() {
+    if (!REQ_DB_OK()) return;
+    try {
+        const db = cacheManager.db;
+        const clrUser = db.prepare('UPDATE user_stats SET label = NULL WHERE user_token = ?');
+        const clrReq = db.prepare('UPDATE content_requests SET user_label = NULL WHERE id = ?');
+        let nu = 0, nr = 0;
+        db.transaction(() => {
+            for (const r of db.prepare("SELECT user_token, label FROM user_stats WHERE label IS NOT NULL AND label != ''").all()) {
+                if (!v2bLabelOf(r.user_token, r.label)) { clrUser.run(r.user_token); nu++; }
+            }
+            for (const r of db.prepare("SELECT id, user_token, user_label FROM content_requests WHERE user_label IS NOT NULL AND user_label != ''").all()) {
+                if (!v2bLabelOf(r.user_token, r.user_label)) { clrReq.run(r.id); nr++; }
+            }
+        })();
+        if (nu || nr) console.log(`[身份标签] 清掉和令牌对不上的: 用户 ${nu} 行, 求片 ${nr} 行`);
+    } catch (e) { console.warn('[身份标签] 清理失败:', e.message); }
+}
+setImmediate(cleanMismatchedLabels);
 function isBanned(token) {
     if (!REQ_DB_OK() || !token) return false;
     try { const r = cacheManager.db.prepare('SELECT banned FROM user_stats WHERE user_token = ?').get(token); return !!(r && r.banned); }
@@ -2648,7 +2677,7 @@ app.post('/api/requests', (req, res) => {
         const now = Date.now();
         const info = cacheManager.db.prepare(`INSERT INTO content_requests (user_token, user_label, name, tmdb_id, poster, note, year, aka, cast_info, status, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(
-            token, String(label || '').slice(0, 120), String(name).trim().slice(0, 200),
+            token, v2bLabelOf(token, label).slice(0, 120), String(name).trim().slice(0, 200),
             String(tmdb_id || '').slice(0, 40), tmdbPosterPath(poster), String(note || '').slice(0, 500),
             String(year || '').slice(0, 20), String(aka || '').slice(0, 200), String(cast || '').slice(0, 200), now, now);
         if (userStats) userStats.invalidate();   // 📊 后台概览/用户列表的求片数有 20s 缓存

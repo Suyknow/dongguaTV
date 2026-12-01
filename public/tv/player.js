@@ -21,7 +21,7 @@
             '<div class="ply-top"><div class="ply-ttl"></div><div class="ply-clock"></div></div>' +
             '<div class="ply-bot">' +
             '  <div class="ply-seek"><span class="ply-cur">0:00</span><div class="ply-bar"><i class="ply-buf"></i><i class="ply-pos"></i><b class="ply-dot"></b></div><span class="ply-dur">--:--</span></div>' +
-            '  <div class="ply-hint">OK 暂停 · ←→ 快退快进(按住更快)· ↓ 选集 / 线路 / 倍速 · 返回 退出</div>' +
+            '  <div class="ply-hint">OK 暂停 · ←→ 快退快进(按住更快)· ' + (TV.noBackKey ? '↓ 选集 / 线路 / 退出播放' : '↓ 选集 / 线路 / 倍速 · 返回 退出') + '</div>' +
             '</div>' +
             '<div class="ply-jump"></div>' +
             '<div class="ply-big"></div>' +
@@ -33,7 +33,8 @@
         var ttlEl = TV.$('.ply-ttl', el), clockEl = TV.$('.ply-clock', el);
         var session = null, panel = null, nextCard = null;
         var osdT = 0, seekTarget = -1, seekT = 0, seekSeqAt = 0, seekLastAt = 0, saveT = 0, clockT = 0, msgT = 0, nextT = 0;
-        var destroyed = false, rate = 1, started = false;
+        var destroyed = false, rate = 1, started = false, quitting = false, lineSeq = 0, halted = false;
+        var skipDeadOnce = !!params.autoLine;   // 只管第一次开播;之后换集 / 换线 / 重试都按用户眼前这条来
 
         function line() { return work.lines[lineIdx]; }
         function eps() { var l = line(); return (l && l.eps) || []; }
@@ -61,12 +62,13 @@
         // ---------- 开播 ----------
         function start(at) {
             if (session) { session.destroy(); session = null; }
-            started = false;
+            started = false; halted = false;
             closeNext();
             ttlEl.textContent = title();
             waitEl.style.display = ''; waitT.textContent = '正在连接';
+            var skipDead = skipDeadOnce; skipDeadOnce = false;
             session = TV.play.open(v, {
-                work: work, line: line(), lineIdx: lineIdx, ep: epIdx, at: at || 0,
+                work: work, line: line(), lineIdx: lineIdx, ep: epIdx, at: at || 0, skipDead: skipDead,
                 onStatus: function (t) { if (!destroyed) waitT.textContent = t; },
                 onSwitchLine: function (idx, why, newEp) {
                     if (destroyed) return;
@@ -76,7 +78,7 @@
                     msg(why || ('换到线路「' + line().name + '」'), 4000);
                 },
                 onStarted: function () { if (destroyed) return; started = true; waitEl.style.display = 'none'; },
-                onFail: function (why) { if (destroyed) return; waitEl.style.display = 'none'; failBox(why); },
+                onFail: function (why) { if (destroyed) return; halted = true; waitEl.style.display = 'none'; failBox(why); },
                 onSkip: function (info) { if (!destroyed && info && info.text) msg(info.text, info.done ? 2600 : 4000); }
             });
             try { TV.api.markWatching(work, lineIdx, epIdx); } catch (e) { }
@@ -94,20 +96,35 @@
         }
         function switchLine(i) {
             var oldName = eps()[epIdx] ? eps()[epIdx].name : '';
-            var at = v.currentTime || 0;
+            // 位置用会话记的(还没播起来 / 失败菜单里换线路时 currentTime 已经是 0,src 被清掉了)
+            var at = (session && session.time && session.time()) || v.currentTime || 0;
+            var L = work.lines[i], my = ++lineSeq;
             save(false);
-            lineIdx = i;
             waitEl.style.display = ''; waitT.textContent = '正在切换线路';
-            TV.api.loadEps(line()).then(function (list) {
-                if (destroyed) return;
-                line().eps = list || line().eps;
-                var j = TV.api.matchEp(line(), oldName, epIdx);
+            // 新线路的集数读完才真换:读的这段时间(最多 20 秒)旧线路照常播,进度也照旧记在旧线路上
+            TV.api.loadEps(L).then(function (list) {
+                if (destroyed || my !== lineSeq) return;
+                if (list && list.length) L.eps = list;
+                var leps = L.eps || [];
+                if (!leps.length || (oldName && leps.length > 1 && TV.api.hasEp(L, oldName) === false)) {
+                    // 读不到集数 / 这条线路没有这一集:留在原来的线路,别悄悄换成别的集
+                    if (started) waitEl.style.display = 'none';
+                    if (halted) { failBox(leps.length ? '「' + L.name + '」没有' + oldName : '这条线路读不到集数'); return; }
+                    msg(leps.length ? '「' + L.name + '」没有' + oldName + ',换一条试试' : '「' + L.name + '」读不到集数,换一条试试', 4000);
+                    return;
+                }
+                lineIdx = i;
+                var j = TV.api.matchEp(L, oldName, epIdx);
                 epIdx = j >= 0 ? j : 0;
                 start(at);
-            }, function () { if (!destroyed) failBox('这条线路读不到集数'); });
+            });
         }
 
-        TV.on(v, 'playing', function () { started = true; waitEl.style.display = 'none'; showOsd(2500); });
+        TV.on(v, 'playing', function () {
+            started = true; waitEl.style.display = 'none'; showOsd(2500);
+            // 换集 / 换线路是新的播放会话,换地址时内核把倍速重置回 1:补回用户选的(控制栏上还写着它)
+            if (rate !== 1 && v.playbackRate !== rate) { try { v.playbackRate = rate; } catch (e) { } }
+        });
         TV.on(v, 'waiting', function () { if (started) { waitEl.style.display = ''; waitT.textContent = '缓冲中'; } });
         TV.on(v, 'pause', function () { if (!destroyed) showOsd(); });
         TV.on(v, 'timeupdate', function () { if (seekTarget < 0) tick(); if (!v.paused && v.readyState >= 3) waitEl.style.display = 'none'; });
@@ -152,7 +169,7 @@
             if (i < 0 || i >= eps().length) return false;
             save(false);
             epIdx = i;
-            start(at != null ? at : TV.api.getResume(work, eps()[i].name));
+            start(at != null ? at : TV.api.getResume(work, eps()[i].name, eps().length === 1));   // 单集与否按这条线路算(同 saveProgress),别让 api 去猜
             return true;
         }
         function nextEp() {
@@ -190,7 +207,8 @@
             if (work.lines.length > 1) acts.push(['lines', '线路']);
             acts.push(['speed', '倍速' + (rate !== 1 ? ' ' + rate + 'x' : '')]);
             acts.push(['skip', '片头片尾']);
-            var h = '<div class="pnl"><div class="pnl-tabs" data-fg="ptabs">';
+            if (TV.noBackKey) acts.push(['quit', '退出播放']);   // 旧版 App 返回键用不了(见 core.js TV.noBackKey)
+            var h ='<div class="pnl"><div class="pnl-tabs" data-fg="ptabs">';
             TV.each(acts, function (a) { h += '<div class="pnl-tab f" data-t="' + a[0] + '">' + a[1] + '</div>'; });
             h += '</div><div class="pnl-body sx" data-fg="pbody"></div></div>';
             var p = TV.el(h), body = TV.$('.pnl-body', p), shown = '';
@@ -202,7 +220,8 @@
                 if (t === 'eps') TV.each(eps(), function (e, i) { b += '<div class="chip f' + (i === epIdx ? ' on' : '') + '" data-ep="' + i + '">' + TV.esc(e.name) + '</div>'; });
                 else if (t === 'lines') TV.each(work.lines, function (l, i) {
                     b += '<div class="chip f' + (i === lineIdx ? ' on' : '') + '" data-line="' + i + '">' + TV.esc(l.name) +
-                        (l.tag ? '<span class="tg ' + (l.tagCls || '') + '">' + TV.esc(l.tag) + '</span>' : '') + (l.res ? '<small>' + TV.esc(l.res) + '</small>' : '') + '</div>';
+                        (l.tag ? '<span class="tg ' + (l.tagCls || '') + '">' + TV.esc(l.tag) + '</span>' : '') + (l.res ? '<small>' + TV.esc(l.res) + '</small>' : '') +
+                        (TV.api.speedText && TV.api.speedText(l) ? '<small class="' + (TV.api.speedClass ? TV.api.speedClass(l) : '') + '">' + TV.esc(TV.api.speedText(l)) + '</small>' : '') + '</div>';
                 });
                 else if (t === 'speed') TV.each(SPEEDS, function (s) { b += '<div class="chip f' + (s === rate ? ' on' : '') + '" data-rate="' + s + '">' + (s === 1 ? '正常' : s + 'x') + '</div>'; });
                 else if (t === 'skip') {
@@ -210,6 +229,7 @@
                     b += '<div class="chip f' + (on ? ' on' : '') + '" data-skip="1">自动跳过片头:' + (on ? '开' : '关') + '</div>';
                     b += '<div class="chip f" data-skipnow="1">快进 90 秒</div>';
                 }
+                else if (t === 'quit') b += '<div class="chip">按 OK 退出播放</div>';
                 body.innerHTML = b;
                 body.scrollLeft = 0;
                 var on0 = TV.$('.chip.on', body);
@@ -228,10 +248,11 @@
                 var x = e.target, t = x.getAttribute('data-t');
                 if (t === 'prev') { panel.close(); prevEp(); return; }
                 if (t === 'next') { panel.close(); nextEp(); return; }
+                if (t === 'quit') { quitting = true; panel.close(); TV.back(); return; }   // 关控制栏 + 退出播放:两次后退排队(TV.back);quitting 让 onBack 别只收起控制栏
                 if (t) { var f = TV.$('.chip.on', body) || TV.$('.chip', body); if (f) TV.focus(f); return; }
                 if (x.hasAttribute('data-ep')) { var ei = +x.getAttribute('data-ep'); panel.close(); if (ei !== epIdx) gotoEp(ei); return; }
                 if (x.hasAttribute('data-line')) { var li = +x.getAttribute('data-line'); panel.close(); if (li !== lineIdx) switchLine(li); return; }
-                if (x.hasAttribute('data-rate')) { rate = +x.getAttribute('data-rate'); v.playbackRate = rate; shown = ''; fill('speed'); TV.focus(TV.$('.chip.on', body)); msg('倍速 ' + (rate === 1 ? '正常' : rate + 'x')); return; }
+                if (x.hasAttribute('data-rate')) { rate = +x.getAttribute('data-rate'); try { v.defaultPlaybackRate = rate; } catch (e) { } v.playbackRate = rate; shown = ''; fill('speed'); TV.focus(TV.$('.chip.on', body)); msg('倍速 ' + (rate === 1 ? '正常' : rate + 'x')); return; }
                 if (x.hasAttribute('data-skip')) { TV.store.set('tv_skip_intro', !(TV.store.get('tv_skip_intro', true) !== false)); shown = ''; fill('skip'); TV.focus(TV.$('.chip', body)); return; }
                 if (x.hasAttribute('data-skipnow')) { panel.close(); var to = Math.min((v.duration || 1e9) - 3, v.currentTime + 90); if (session) session.seek(to); else v.currentTime = to; return; }
             });
@@ -255,6 +276,7 @@
         return {
             el: el,
             onBack: function () {
+                if (quitting) return false;
                 if (seekTarget >= 0) { cancelSeek(); return true; }
                 if (el.classList.contains('osd') && !v.paused) { hideOsd(); return true; }
                 return false;

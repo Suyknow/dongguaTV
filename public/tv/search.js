@@ -15,7 +15,8 @@
             '<div class="srch-l">' +
             '  <div class="srch-in"><span class="srch-q"></span><span class="srch-ph">输入片名首字母,例如 庆余年 → QYN</span><span class="srch-caret"></span></div>' +
             '  <div class="kb" data-fg="kb"></div>' +
-            '  <div class="kb-ops"><div class="btn f" data-op="clear">清空</div><div class="btn f" data-op="del">删除</div><div class="btn f" data-op="ime">输入法</div></div>' +
+            '  <div class="kb-ops"><div class="btn f" data-op="clear">清空</div><div class="btn f" data-op="del">删除</div><div class="btn f" data-op="ime">输入法</div>' +
+            (TV.noBackKey ? '<div class="btn f" data-op="back">返回</div>' : '') + '</div>' +   // 旧版 App 返回键用不了(见 core.js TV.noBackKey)
             '  <input class="srch-ime" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="用输入法打片名,按确定搜索">' +
             '</div>' +
             '<div class="srch-r sy"></div>' +
@@ -40,6 +41,7 @@
             if (op === 'clear') setQ('');
             else if (op === 'del') setQ(q.slice(0, -1));
             else if (op === 'ime') openIme();
+            else if (op === 'back') TV.back();   // 和返回键同一条路:结果页先回到联想,再按退出搜索
         });
 
         // 盒子自带输入法:把真输入框露出来并聚焦,OK 键弹出输入法;回车 = 直接按这个词搜
@@ -125,12 +127,44 @@
             }
             if (!resultWall) {
                 right.innerHTML = '<div class="sres-t">「' + TV.esc(word) + '」<span class="dim">' + (final ? '' : '还在找…') + '</span></div>';
-                resultWall = TV.ui.wall(function (w) { TV.openWork(w); });
+                resultWall = TV.ui.wall(function (it) { TV.openItem(it); });   // 墙上是 workCard 卡片({ kind:'work', work }),不是 Work 本身
                 resultWall.classList.add('w4');
+                resultWall._byKey = {};
                 right.appendChild(resultWall);
             }
-            var shown = resultWall._items.length;
-            if (results.length > shown) resultWall.add(results.slice(shown).map(TV.api.workCard));
+            // 流式结果每一批都按线路数重排,前 N 部不一定还是墙上那 N 部:按作品 key 认,没上墙的才追加(以前按位置截,
+            //   会重复画已有的、漏掉排到前面的);已经在墙上的卡片把线路数补成最新的(先到的站只带 1 条线路,以前一直显示「1 线」)
+            // 同名作品线路一多会按年份重新拆开、换了 key(「不为人知的故事」→「不为人知的故事 2026」):墙上旧 key 的卡片
+            //   不在结果里了 → 整面墙按这一批重画,焦点尽量留在同一部上(以前多出一张「1 线」的空壳,点进去只有 1 条线路)
+            var live = {}, stale = false;
+            TV.each(results, function (w) { live[TV.api.workCard(w).key] = 1; });
+            TV.each(resultWall._items, function (it) { if (!live[it.key]) stale = true; });
+            var keepKey = null;
+            if (stale) {
+                var f = TV.focused();
+                if (f && resultWall.contains(f)) {
+                    var fc = f.closest ? f.closest('.card') : f, fi = fc ? +fc.getAttribute('data-i') : -1;
+                    if (resultWall._items[fi]) keepKey = resultWall._items[fi].key;
+                }
+                resultWall.clear();
+                resultWall._byKey = {};
+            }
+            var fresh = [];
+            TV.each(results, function (w) {
+                var card = TV.api.workCard(w), at = resultWall._byKey[card.key];
+                if (at == null) { resultWall._byKey[card.key] = resultWall._items.length + fresh.length; fresh.push(card); return; }
+                var it = resultWall._items[at];
+                if (it && it.badge !== card.badge) {
+                    it.badge = card.badge; it.work = card.work;
+                    var b = TV.$('.card[data-i="' + at + '"] .badge', resultWall);
+                    if (b) b.textContent = card.badge;
+                }
+            });
+            if (fresh.length) resultWall.add(fresh);
+            if (stale && keepKey) {
+                var at2 = resultWall._byKey[keepKey], c2 = at2 != null ? TV.$('.card[data-i="' + at2 + '"]', resultWall) : null;
+                if (c2) TV.focus(c2); else TV.focusFirst(resultWall);
+            }
             var t = TV.$('.sres-t .dim', right);
             if (t) t.textContent = final ? '共 ' + results.length + ' 部' : '还在找…';
             if (!hadFocus && final && TV.focused() && !el.contains(TV.focused())) TV.focusFirst(resultWall);
