@@ -47,15 +47,19 @@
         function hideOsd() { clearTimeout(osdT); el.classList.remove('osd'); }
         function msg(t, ms) { msgEl.textContent = t; msgEl.classList.add('show'); clearTimeout(msgT); msgT = setTimeout(function () { msgEl.classList.remove('show'); }, ms || 2600); }
         function big(icon) { bigEl.textContent = icon; bigEl.classList.add('show'); setTimeout(function () { bigEl.classList.remove('show'); }, 600); }
+        // 进度条上显示清单时间(hls.js 连着播会把时间轴拉长,看到电影后段多十几到三十秒;见 play.js clockWatch)。拖动 / 快进快退的 seekTarget 仍是播放时间,只换算显示
+        function lt(t) { try { return session && session.listTime ? session.listTime(t) : t; } catch (e) { return t; } }
         function tick() {
             var d = v.duration, c = seekTarget >= 0 ? seekTarget : v.currentTime;
             var ok = isFinite(d) && d > 0;
+            if (ok && session && session.listDur) { try { d = session.listDur(d); } catch (e) { } }
+            c = lt(c);
             durEl.textContent = ok ? TV.fmtTime(d) : '--:--';
             curEl.textContent = TV.fmtTime(c);
             var p = ok ? Math.max(0, Math.min(1, c / d)) : 0;
             posEl.style.width = (p * 100) + '%';
             dotEl.style.left = (p * 100) + '%';
-            try { if (ok && v.buffered.length) bufEl.style.width = Math.min(100, v.buffered.end(v.buffered.length - 1) / d * 100) + '%'; } catch (e) { }
+            try { if (ok && v.buffered.length) bufEl.style.width = Math.min(100, lt(v.buffered.end(v.buffered.length - 1)) / d * 100) + '%'; } catch (e) { }
         }
         function clock() { var d = new Date(); clockEl.textContent = TV.pad2(d.getHours()) + ':' + TV.pad2(d.getMinutes()); }
 
@@ -95,6 +99,8 @@
             }, { wide: true });
         }
         function switchLine(i) {
+            manualLine = true;   // 这一部手动选过线路:换集时不再自动换到更快的(gotoEp)
+            if (TV.api.setPrefLine) TV.api.setPrefLine(work.lines[i]);
             var oldName = eps()[epIdx] ? eps()[epIdx].name : '';
             // 位置用会话记的(还没播起来 / 失败菜单里换线路时 currentTime 已经是 0,src 被清掉了)
             var at = (session && session.time && session.time()) || v.currentTime || 0;
@@ -142,7 +148,8 @@
             var step = held < 1500 ? 10 : held < 4000 ? 30 : held < 8000 ? 60 : (d > 5400 ? 180 : 90);
             seekTarget = Math.max(0, Math.min(d - 3, seekTarget + dir * step));
             var delta = seekTarget - v.currentTime;
-            jumpEl.innerHTML = '<b>' + (delta >= 0 ? '+' : '−') + TV.fmtTime(Math.abs(delta)) + '</b>  ' + TV.fmtTime(seekTarget) + ' / ' + TV.fmtTime(d);
+            var dl = d; if (session && session.listDur) { try { dl = session.listDur(d); } catch (e) { } }   // 目标 / 总长按清单时间显示(同 tick)
+            jumpEl.innerHTML = '<b>' + (delta >= 0 ? '+' : '−') + TV.fmtTime(Math.abs(delta)) + '</b>  ' + TV.fmtTime(lt(seekTarget)) + ' / ' + TV.fmtTime(dl);
             jumpEl.classList.add('show');
             el.classList.add('seeking');
             showOsd(6000);
@@ -165,9 +172,21 @@
         }
 
         // ---------- 换集 ----------
+        var manualLine = false;
         function gotoEp(i, at) {
             if (i < 0 || i >= eps().length) return false;
             save(false);
+            // 开着自动选最快、这一部没手动选过线路:现在这条勉强跟得上、另一条有这一集且测过够快 → 下一集在它上面放(TV.api.fasterLine)
+            var nm = eps()[i].name, fl = (!manualLine && TV.api.fasterLine) ? TV.api.fasterLine(work, lineIdx, nm) : -1;
+            if (fl >= 0 && work.lines[fl].eps && work.lines[fl].eps.length) {
+                var j = TV.api.matchEp(work.lines[fl], nm, i);
+                if (j >= 0) {
+                    msg('换到更快的线路「' + work.lines[fl].name + '」', 4000);
+                    lineIdx = fl; epIdx = j;
+                    start(at != null ? at : TV.api.getResume(work, nm, eps().length === 1));
+                    return true;
+                }
+            }
             epIdx = i;
             start(at != null ? at : TV.api.getResume(work, eps()[i].name, eps().length === 1));   // 单集与否按这条线路算(同 saveProgress),别让 api 去猜
             return true;
@@ -198,6 +217,23 @@
         }
         function closeNext() { clearInterval(nextT); if (nextCard) nextCard.close(); }
 
+        // 线路块里的内容:名字 · 分级 · 分辨率 · 视频速度
+        function lineChip(l) {
+            return TV.esc(l.name) +
+                (l.tag ? '<span class="tg ' + (l.tagCls || '') + '">' + TV.esc(l.tag) + '</span>' : '') + (l.res ? '<small>' + TV.esc(l.res) + '</small>' : '') +
+                (TV.api.speedText && TV.api.speedText(l) ? '<small class="' + (TV.api.speedClass ? TV.api.speedClass(l) : '') + '">' + TV.esc(TV.api.speedText(l)) + '</small>' : (l.segNa ? '<small class="spd-na">视频测不通</small>' : ''));
+        }
+        var lineSpeedUpd = null;
+        // 放起来以后在后台给其余线路测视频速度(TV.api.segBackground,让着播放;规则见 play.js segBgGate,和网页版同一条)。
+        //   在播的那条不测;session 每次开播都换,这里随时问当前的
+        var segBg = (TV.api.segBackground && work.lines.length > 1) ? TV.api.segBackground(work.lines, {
+            gate: function (warmOnly) { return !!session && !!session.bgGate && session.bgGate(warmOnly); },
+            keep: function () { return !!session && !!session.bgKeep && session.bgKeep(); },
+            busy: function () { return (session && session.bgBusy) ? session.bgBusy() : 0; },
+            skip: function (l) { return l === line(); },
+            onLine: function (l) { if (lineSpeedUpd) lineSpeedUpd(work.lines.indexOf(l)); }
+        }) : null;
+
         // ---------- 控制栏(底部):上面一排按钮,下面是焦点所在按钮的内容 ----------
         function openPanel(focusWhat) {
             if (panel) return;
@@ -219,9 +255,7 @@
                 var b = '';
                 if (t === 'eps') TV.each(eps(), function (e, i) { b += '<div class="chip f' + (i === epIdx ? ' on' : '') + '" data-ep="' + i + '">' + TV.esc(e.name) + '</div>'; });
                 else if (t === 'lines') TV.each(work.lines, function (l, i) {
-                    b += '<div class="chip f' + (i === lineIdx ? ' on' : '') + '" data-line="' + i + '">' + TV.esc(l.name) +
-                        (l.tag ? '<span class="tg ' + (l.tagCls || '') + '">' + TV.esc(l.tag) + '</span>' : '') + (l.res ? '<small>' + TV.esc(l.res) + '</small>' : '') +
-                        (TV.api.speedText && TV.api.speedText(l) ? '<small class="' + (TV.api.speedClass ? TV.api.speedClass(l) : '') + '">' + TV.esc(TV.api.speedText(l)) + '</small>' : '') + '</div>';
+                    b += '<div class="chip f' + (i === lineIdx ? ' on' : '') + '" data-line="' + i + '">' + lineChip(l) + '</div>';
                 });
                 else if (t === 'speed') TV.each(SPEEDS, function (s) { b += '<div class="chip f' + (s === rate ? ' on' : '') + '" data-rate="' + s + '">' + (s === 1 ? '正常' : s + 'x') + '</div>'; });
                 else if (t === 'skip') {
@@ -235,9 +269,17 @@
                 var on0 = TV.$('.chip.on', body);
                 if (on0) TV.reveal(on0);
             }
+            // 后台视频测速测出一条:线路这一页开着就只改那一块的内容(块本身不换,遥控器焦点不丢)
+            lineSpeedUpd = function (i) {
+                if (shown !== 'lines' || i < 0) return;
+                var c = TV.$('[data-line="' + i + '"]', body);
+                if (!c) return;
+                c.innerHTML = lineChip(work.lines[i]);
+                if (c.classList.contains('fo') && TV.reveal) TV.reveal(c);   // 焦点块变宽了:还在可见范围里
+            };
             el.classList.add('osd', 'pnl-on');
             clearTimeout(osdT);
-            panel = TV.layer(p, { onClose: function () { panel = null; el.classList.remove('pnl-on'); showOsd(2500); } });
+            panel = TV.layer(p, { onClose: function () { panel = null; lineSpeedUpd = null; el.classList.remove('pnl-on'); showOsd(2500); } });
             panel.el.classList.add('pnl-l');
             var first = TV.$('[data-t="' + (focusWhat === 'eps' && hasEps ? 'eps' : hasEps ? 'next' : 'speed') + '"]', p) || TV.$('.pnl-tab', p);
             fill(first.getAttribute('data-t'));
@@ -262,7 +304,10 @@
         function save(ended) {
             var d = v.duration;
             if (!d || !isFinite(d) || !started) return;
-            try { TV.api.saveProgress(work, lineIdx, epIdx, ended ? d : v.currentTime, d); } catch (e) { TV.log('save', e); }
+            var t = v.currentTime;
+            // 按清单时间存(hls.js 连着播会把时间轴拉长,网页同一口径;见 play.js clockWatch)
+            if (session && session.listTime) { try { t = session.listTime(t); d = session.listDur(d); } catch (e) { } }
+            try { TV.api.saveProgress(work, lineIdx, epIdx, ended ? d : t, d); } catch (e) { TV.log('save', e); }
         }
 
         start(params.at || 0);
@@ -310,6 +355,7 @@
                 save(false);
                 document.removeEventListener('visibilitychange', onVis, false);
                 clearInterval(clockT); clearInterval(saveT); clearTimeout(osdT); clearTimeout(seekT); clearTimeout(msgT); clearInterval(nextT);
+                if (segBg) { segBg.stop(); segBg = null; }
                 if (session) { session.destroy(); session = null; }
                 try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { }
                 try { TV.api.flushHistory(); } catch (e) { }
