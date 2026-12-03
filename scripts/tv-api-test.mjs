@@ -59,7 +59,9 @@ const webSplit = new Function('SRC_TIER_RANK', sliceFrom('function splitSameName
 const mk = (n) => { const m = extractMember(n); return n + '(' + m.params + ') ' + m.body; };
 const webEp = new Function('return {' + ['_epMatchKey', '_sourceHasEpisode', 'parseEpisodes', '_slimHistoryItem'].map(mk).join(',\n') + '};')();
 const gl = extractMember('groupedList');
-const webGrouped = (raw) => new Function('splitSameNameWorks', 'SRC_TIER_RANK', 'rawList', 'return ({ rawList, _kzSnapGroups(x) { return x; }, get groupedList() ' + gl.body + ' }).groupedList;')(webSplit, WEB_RANK, raw);
+const coreOf = s => /\/\/ <dg-title-core>\n([\s\S]*?)\/\/ <\/dg-title-core>/.exec(s.replace(/\r/g, ''))[1];
+const webTitle = new Function(coreOf(HTML) + '\nreturn DgTitle;')();
+const webGrouped = (raw) => new Function('DgTitle', 'splitSameNameWorks', 'SRC_TIER_RANK', 'rawList', 'return ({ rawList, _kzSnapGroups(x) { return x; }, get groupedList() ' + gl.body + ' }).groupedList;')(webTitle, webSplit, WEB_RANK, raw);
 // getProgressKey:播放器初始化处(this.currentUrl)和换集处(闭包 url)各一份
 const n1 = sliceFrom('const normalizeEpisodeName = (name) => {'), g1 = sliceFrom('const getProgressKey = () => {', n1.at);
 const n2 = sliceFrom('const normalizeEpisodeName = (name) => {', g1.at), g2 = sliceFrom('const getProgressKey = () => {', n2.at);
@@ -203,6 +205,25 @@ console.log('① 移植的纯函数 ↔ index.html 原文');
     const raw = real.concat([mk1('a', 40, '2024', '', { vod_name: '1917', vod_pic: '' }), mk1('b', 1, '2019', '', { vod_name: '1917', vod_pic: 'https://p/x.jpg' }), mk1('c', 30, '2024', '', { vod_name: '庆余年', vod_pic: 'mac_default.png' })]);
     const gv = gs => gs.map(g => [g.name, g.pic, g._work, g._workSig, g._workLabel, g.sources.map(s => s.site_key + '#' + s.vod_id + '#' + s.latency)]);
     same(gv(P.groupList(raw)), gv(webGrouped(raw)), 'groupedList:分组 / 海报 / 签名 / 线路顺序与网页版一致');
+
+    // 写法不同的同一部合成一张卡(DgTitle):网页版和电视版两份内容一字不差;年份、短剧对不上的不合
+    const flat = s => coreOf(s).split('\n').map(l => l.trim()).join('\n');
+    ok(flat(HTML) === flat(fs.readFileSync(path.join(ROOT, 'public/tv/api.js'), 'utf8')), 'dg-title-core:网页版和电视版两份一样');
+    const K = webTitle.key, ZW = String.fromCharCode(0x200E), zw2 = String.fromCharCode(0x200B);
+    ok(['妖神记第2季', '妖神记第二季', '妖神记 第二季' + ZW, '妖神记·第02季', zw2 + '妖神记　第２季'].every(n => K(n) === K('妖神记第二季')), '第2季 / 第二季 / 空格 / 零宽 / 全角 = 同一个键');
+    ok(K('X第十二季') === K('X第12季') && K('X第二十季') === K('X第20季') && K('复仇者联盟4：终局之战') === K('复仇者联盟4: 终局之战'), '两位数的季、全角半角冒号');
+    ok(K('妖神记第一季') !== K('妖神记第二季') && K('妖神记') !== K('妖神记第一季') && K('K-ON!') !== K('K-ON!!') && K('斗罗大陆第二季') !== K('斗罗大陆2'), '不同季 / 没写季 / 叹号个数不同的不算一样');
+    const t1 = (k, name, eps, y, type, o) => mk1(k, eps, y, '', Object.assign({ vod_name: name, type_name: type, vod_remarks: '' }, o || {}));
+    const ysj = [t1('a', '妖神记第1季', 55, '2025', '短剧'), t1('b', '妖神记 第一季', 40, '2017', '国产动漫'), t1('c', '妖神记第一季', 40, '2017', '国产动漫'), t1('d', '妖神记第1季', 1, '', '爽文短剧', { vod_remarks: '全55集（合全集）' }),
+        t1('e', '妖神记第一季', 40, '2018', '国产动漫'), t1('f', '妖神记 第五季', 62, '2021', '国产动漫'), t1('g', '妖神记第五季' + ZW, 155, '2021', '国产动漫'), t1('kz_x', '妖神记第五季', 0, '', '动漫', { vod_remarks: '完结' })];
+    const gw = webGrouped(ysj).map(g => [g.name, g.sources.map(s => s.site_key).sort().join(''), g._workLabel]);
+    same(gw.sort(), [['妖神记第一季', 'bce', '2017 · 40集'], ['妖神记第1季', 'ad', '2025 · 短剧 · 55集'], ['妖神记第五季', 'fgkz_x', '']].sort(), '妖神记:2017 动漫和 2025 短剧各一张(标年份),带空格 / 零宽的第五季合成一张');
+    same(gv(P.groupList(ysj)), gv(webGrouped(ysj)), '合并后的卡网页版与电视版一致');
+    const shuffled = ysj.slice().reverse();
+    same(webGrouped(shuffled).map(g => [g.name, g.sources.map(s => s.site_key).sort().join('')]).sort(), webGrouped(ysj).map(g => [g.name, g.sources.map(s => s.site_key).sort().join('')]).sort(), '和结果到达顺序无关');
+    const pick1 = webTitle.pick(ysj.filter(x => webTitle.same(x.vod_name, '妖神记第1季')), '妖神记第1季', null).map(x => x.site_key).join('');
+    ok(pick1 === 'ad', '刷新 / 补齐线路只拿这张卡自己的(第1季短剧不混进 2017 动漫)', pick1);
+    ok(webTitle.pick(ysj.filter(x => webTitle.same(x.vod_name, '妖神记第五季')), '妖神记 第五季', x => x.site_key === 'f').map(x => x.site_key).join('') === 'fgkz_x', '从旧写法的历史进来:另一种写法的线路也补得上');
 
     // 选集解析 / 集名匹配
     const EPN = ['第1集', '第01集', '第001集', '01', '1', '第10集', 'EP05', 'ep.5', 'Ep 05', '第5话', '第05話', '第20260809期', '20260809加更', '20260809下', '2026-08-09', '2026.08.09上',
@@ -911,7 +932,7 @@ await (async () => {
             ok(lines[1].segNa === true && lines[1].segKBps == null && !lines[1].slow && !JSON.parse(e.store.donggua_seg_speed || '{}').b, '电视:清单打不开 → 标「视频测不通」,不写缓存、不标慢');
             e.P.applySeg(lines[1], null);
             ok(lines[1].segNa === false, '电视:重新套测速结果时清掉「测不通」');
-            const PLY = fs.readFileSync(path.join(ROOT, 'public/tv/player.js'), 'utf8'), DET = fs.readFileSync(path.join(ROOT, 'public/tv/detail.js'), 'utf8'), CSS = fs.readFileSync(path.join(ROOT, 'public/tv/tv.css'), 'utf8');
+            const PLY = fs.readFileSync(path.join(ROOT, 'public/tv/player.js'), 'utf8'), DET = fs.readFileSync(path.join(ROOT, 'public/tv/ui.js'), 'utf8'), CSS = fs.readFileSync(path.join(ROOT, 'public/tv/tv.css'), 'utf8');
             ok(/l\.segNa \? '<small class="spd-na">视频测不通<\/small>'/.test(PLY) && /l\.segNa \? ' · <b class="spd-na">视频测不通<\/b>'/.test(DET) && /\.chip small\.spd-na \{ color: #9a9aa3;/.test(CSS), '电视:播放器线路页和详情页都显示灰字「视频测不通」');
         }
     }
@@ -1163,7 +1184,7 @@ await (async () => {
         querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
         closest(sel) { for (let x = this; x; x = x.parentNode) if (x.tagName !== '#text' && matches(x, sel)) return x; return null; }
     }
-    const DET_JS = fs.readFileSync(path.join(ROOT, 'public/tv/detail.js'), 'utf8');
+    const DET_JS = fs.readFileSync(path.join(ROOT, 'public/tv/detail.js'), 'utf8'), UI_JS = fs.readFileSync(path.join(ROOT, 'public/tv/ui.js'), 'utf8');
     const mkEps = (n, pre) => (pre || []).concat(Array.from({ length: n }, (_, i) => '第' + (i + 1) + '集')).map(name => ({ name, url: 'u' }));
     // lines:[{ name, eps, defer }];defer = 这条线路的集数要现拉(收藏 / 历史快照没带 vod_play_url),测试里 D.res(i) 才回来
     const openDetail = (o) => {
@@ -1188,8 +1209,8 @@ await (async () => {
             current: () => D.stack[D.stack.length - 1],
             go(name, params) { D.goes.push({ name, line: params.line, ep: params.ep }); D.stack.push({ name }); },
             toast(m) { D.toasts.push(m); },
-            layer(el, opt) { body.appendChild(el); return { close() { body.removeChild(el); if (opt && opt.onClose) opt.onClose(); } }; },
-            ui: { loading: t => '<div class="ld">' + TV.esc(t || '') + '</div>' },
+            whenSettled(f) { f(); },
+            layer(el, opt) { body.appendChild(el); if (opt && opt.onOpen) opt.onOpen(); return { close() { body.removeChild(el); if (opt && opt.onClose) opt.onClose(); } }; },
             api: {
                 lastWatch: () => null, isFav: () => false, orderLines() { }, getResume: () => 0,
                 matchEp: (line, name, fb) => { const i = (line.eps || []).findIndex(e => e.name === name); return i >= 0 ? i : fb; },
@@ -1200,7 +1221,7 @@ await (async () => {
             }
         };
         const later = (f, ms, every) => { const id = ++D.seq; D.timers.set(id, { f, at: D.clock + (+ms || 0), every }); return id; };
-        vm.runInNewContext(DET_JS, { window: { TV }, setTimeout: (f, ms) => later(f, ms, 0), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: id => D.timers.delete(id), clearInterval: id => D.timers.delete(id) }, { filename: 'detail.js' });
+        vm.runInNewContext(UI_JS + '\n' + DET_JS, { window: { TV }, setTimeout: (f, ms) => later(f, ms, 0), setInterval: (f, ms) => later(f, ms, ms), clearTimeout: id => D.timers.delete(id), clearInterval: id => D.timers.delete(id) }, { filename: 'detail.js' });
         const scr = D.factory(Object.assign({ work }, o.params || {}), {});
         body.appendChild(scr.el);
         if (!TV.focused()) TV.focusFirst(scr.el);

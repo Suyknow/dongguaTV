@@ -1,6 +1,6 @@
 /* E视界 电视版 · 详情页
  * 左海报,右:片名 / 信息 / 简介 / 一排按钮【▶ 继续 第8集 12:30】【♡ 追剧】【线路:量子 · 1080P ›】
- * 下面选集:集数多时上面一排区间(1-30 / 31-60 …,焦点移到哪块就显示哪块),下面集数格;数字键直接输集号。
+ * 下面选集:集数多时上面一排区间(1-30 / 31-60 …,焦点移到哪块就显示哪块),下面集数格(最后一行再按 ↓ 翻到下一块);数字键直接输集号。
  * 返回:焦点在选集里 → 先回到按钮行;在按钮行 → 离开。
  * params(任选其一):
  *   { work }                          搜索结果点进来,线路都在
@@ -28,9 +28,10 @@
             '    </div>' +
             '  </div>' +
             '  <div class="dt-eps"></div>' +
+            '  <div class="dt-rel"></div>' +
             '</div></div>');
         var titleEl = TV.$('.dt-title', el), metaEl = TV.$('.dt-meta', el), descEl = TV.$('.dt-desc', el);
-        var btnsEl = TV.$('.dt-btns', el), stateEl = TV.$('.dt-state', el), epsEl = TV.$('.dt-eps', el);
+        var btnsEl = TV.$('.dt-btns', el), stateEl = TV.$('.dt-state', el), epsEl = TV.$('.dt-eps', el), relEl = TV.$('.dt-rel', el);
         var posterImg = TV.$('.dt-poster img', el), posterPh = TV.$('.dt-poster .ph', el), bgEl = TV.$('.dt-bg', el);
 
         var work = null, lineIdx = 0, epIdx = 0, eps = [], tester = null, dead = false, lineChosenByUser = false;
@@ -178,38 +179,20 @@
             if (r != null) { var g = TV.$('.dt-grid .ep', epsEl); if (g) TV.focus(g); }
         });
 
-        // ---------- 线路面板(右侧) ----------
+        // ---------- 线路面板(铺满屏幕,见 ui.js linePanel) ----------
         function openLines() {
             if (!work || !work.lines.length) return;
-            var p = TV.el('<div class="lp"><div class="lp-box"><div class="lp-t">选择线路 <span class="dim">共 ' + work.lines.length + ' 条</span></div><div class="lp-l sy"></div></div></div>');
-            var list = TV.$('.lp-l', p);
-            function row(l, i) {
-                // 延迟和这一小时实测的视频速度合成一段(546ms · 8.5M/s);视频跟不上画质时速度标红
-                var vs = TV.api.speedText ? TV.api.speedText(l) : '';
-                var sp = l.latency >= 9000 ? '<span class="lp-bad">连不上</span>' :
-                    l.test ? '<span class="lp-ms">' + (l.test === 'server' ? '可能放不了' : l.latency + 'ms' + (vs ? ' · <b class="' + (TV.api.speedClass ? TV.api.speedClass(l) : '') + '">' + TV.esc(vs) + '</b>' : (l.segNa ? ' · <b class="spd-na">视频测不通</b>' : ''))) + '</span>' : '<span class="lp-ms dim">测速中</span>';
-                return '<div class="lp-i f' + (i === lineIdx ? ' on' : '') + '" data-l="' + i + '"><div class="lp-n">' + TV.esc(l.name) +
-                    (l.tag ? '<span class="tg ' + (l.tagCls || '') + '">' + TV.esc(l.tag) + '</span>' : '') + (l.res ? '<span class="tg">' + TV.esc(l.res) + '</span>' : '') +
-                    '</div>' + sp + (i === lineIdx ? '<span class="lp-ck">正在用</span>' : '') + '</div>';
-            }
-            function fill() {
-                var h = '';
-                TV.each(work.lines, function (l, i) { h += row(l, i); });
-                var f = TV.focused(), fi = f && list.contains(f) ? f.getAttribute('data-l') : null;
-                list.innerHTML = h;
-                if (fi != null) { var x = TV.$('[data-l="' + fi + '"]', list); if (x) TV.focus(x, { noScroll: true }); }
-            }
-            fill();
-            var L = TV.layer(p, { onClose: function () { clearInterval(t); } });
-            var t = setInterval(fill, 1500);     // 测速结果陆续回来,面板跟着刷新
-            var on = TV.$('.lp-i.on', list);
-            if (on) TV.focus(on);
-            TV.on(p, 'tvok', function (e) {
-                var x = e.target.closest ? e.target.closest('.lp-i') : e.target;
-                if (!x) return;
-                var i = +x.getAttribute('data-l');
-                L.close();
-                if (i !== lineIdx) { lineChosenByUser = true; switchLine(i); }
+            TV.ui.linePanel({
+                lines: work.lines, cur: lineIdx, testing: true,
+                onPick: function (i) {
+                    if (dead || !work || i === lineIdx) return;
+                    // 开放访问没登录:2K / 4K 线路是登录福利 —— 问要不要登录,留在现在的线路;登录好了再换过去
+                    if (TV.api.hdLocked && TV.api.hdLocked(work.lines[i])) {
+                        if (TV.hdAsk) TV.hdAsk(function () { if (dead || !work) return; if (TV.api.refreshTags) TV.api.refreshTags(work.lines); lineChosenByUser = true; switchLine(i); });
+                        return;
+                    }
+                    lineChosenByUser = true; switchLine(i);
+                }
             });
         }
         // epName:按这一集对位(从播放器回来时用历史里记的那集);不给 = 当前选中的那集。then:集数读完(或没读到)后调
@@ -325,6 +308,7 @@
             stateEl.innerHTML = '';
             paintBtns();
             paintEps();
+            loadRelated();
             if (!TV.focused() || !el.contains(TV.focused())) TV.focusFirst(btnsEl);
             // 测速(和网页版共用测速缓存);没用过的片子测完换到最好的线路
             var picked = fromHistory;
@@ -354,6 +338,15 @@
                     setTimeout(waitPick, 200);
                 })();
             }
+        }
+        // ---------- 相关推荐(服务器 /api/related):选集下面一排,点了打开那一部;返回键回到这一部 ----------
+        function loadRelated() {
+            if (!TV.api.related) return;
+            TV.api.related(work).then(function (list) {
+                if (dead || !list.length) return;
+                relEl.innerHTML = '';
+                relEl.appendChild(TV.ui.row('相关推荐', list, function (it) { TV.openItem(it); }, { id: 'rel' }));
+            }, function () { });
         }
         function notFound(title) {
             stateEl.innerHTML = '<div class="dt-warn">没找到「' + TV.esc(title) + '」的片源</div>';
@@ -401,24 +394,31 @@
             clearTimeout(digitT);
             digitT = setTimeout(function () {
                 var n = parseInt(digitBuf, 10); digitBuf = '';
-                if (!(n >= 1) || n > eps.length) { TV.toast('没有第 ' + n + ' 集'); return; }
-                rangeIdx = Math.floor((n - 1) / rangeSize);
-                drawRange();
-                var x = TV.$('.dt-grid .ep[data-ep="' + (n - 1) + '"]', epsEl);
-                if (x) TV.focus(x);
+                var i = TV.ui.epAt(eps, n);
+                if (i < 0) { TV.toast('没有第 ' + n + ' 集'); return; }
+                goCell(i);
             }, 1000);
             return true;
+        }
+        function goCell(i) {
+            var p = Math.floor(i / rangeSize);
+            if (p !== rangeIdx) { rangeIdx = p; drawRange(); }
+            var x = TV.$('.dt-grid .ep[data-ep="' + i + '"]', epsEl);
+            if (x) TV.focus(x);
         }
 
         return {
             el: el,
             onKey: function (k) {
                 if (/^d\d$/.test(k.name)) return digit(k.name.slice(1));
-                return false;
+                return TV.ui.epKeys(k.name, {
+                    grid: TV.$('.dt-grid', epsEl), n: eps.length, size: rangeSize, page: function () { return rangeIdx; }, go: goCell,
+                    up: function () { var c = TV.$('.dt-ranges .chip.on', epsEl); if (!c) return false; TV.focus(c); return true; }
+                });
             },
             onBack: function () {
                 var f = TV.focused();
-                if (f && epsEl.contains(f)) { var b = TV.$('[data-act="play"]', btnsEl); if (b) { TV.focus(b); var w = TV.$('.dt-wrap', el); if (w) w.scrollTop = 0; return true; } }
+                if (f && (epsEl.contains(f) || relEl.contains(f))) { var b = TV.$('[data-act="play"]', btnsEl); if (b) { TV.focus(b); var w = TV.$('.dt-wrap', el); if (w) w.scrollTop = 0; return true; } }
                 return false;
             },
             onShow: function (back) {
