@@ -345,6 +345,8 @@
             apply();
             if (mq) { var h = function () { if (mode === 'system') apply(); }; if (mq.addEventListener) mq.addEventListener('change', h); else if (mq.addListener) mq.addListener(h); }
         })();
+        // 🔘 按钮大小(偏好设置「按钮大小」):小 / 大 在 <html> 上挂 data-btn="s|l",中 = 不挂 = 原样;也在这里先挂上,刷新不会先闪一下原尺寸
+        (function () { try { var b = localStorage.getItem('donggua_btn_size'); if (b === 's' || b === 'l') document.documentElement.setAttribute('data-btn', b); } catch (e) { } })();
     </script>
 
     <!-- iOS PWA 支持（iOS 不读 manifest，需要这些 meta 才能添加到主屏并全屏） -->
@@ -358,8 +360,8 @@
     <link href="libs/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome 只引主站用到的子集(完整版 147KB 字体 + 100KB 样式表太大);页面加了新图标要跑 node scripts/build-fa-subset.mjs,它会一起改这里和 sw.js 的 ?v= -->
     <!-- 图标字体跟 HTML 一起开始下,不用等样式表到了、Vue 挂载后才发现要它;href 要和 fa-sub.css 里 @font-face 的地址一字不差(含 ?v=),不然会下两遍 -->
-    <link rel="preload" href="libs/webfonts/fa-solid-sub.woff2?v=c49cb72f" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="libs/css/fa-sub.css?v=744fb4b6">
+    <link rel="preload" href="libs/webfonts/fa-solid-sub.woff2?v=7836e9e7" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="libs/css/fa-sub.css?v=6d43ce9e">
 
     <!-- 非关键 CSS (延迟加载) -->
     <link href="libs/css/animate.min.css" rel="stylesheet" media="print" onload="this.media='all'">
@@ -370,7 +372,7 @@
     <!-- 🧩 hls.js(补丁版)/ DPlayer / ad-clip-core / seek-preview 不在这里引:改成按需加载,见 <body> 开头的 window.dgLoadPlayerLibs -->
     <script data-cfasync="false" src="libs/js/ucomm-key.js?v=1" defer></script>   <!-- 💬 评论 / 用户弹幕的剧集键(window.DgUcomm;服务端 lib/comments 共用同一文件) -->
     <script data-cfasync="false" src="libs/js/kz-titlematch.js?v=1" defer></script>   <!-- 🎌 Kazumi 源片名归一化/并组(服务端 lib/kazumi 共用同一文件) -->
-    <script data-cfasync="false" src="libs/js/ad-filter.js?v=4.0" defer></script>
+    <script data-cfasync="false" src="libs/js/ad-filter.js?v=4.2" defer></script>
     <script data-cfasync="false" src="libs/js/bootstrap.bundle.min.js" defer></script>
 
     <!-- 带 data-dg-ext="名字" 的几段大样式 / 脚本(下面这段主样式,和页面最后的评论区 / 登录 / 短剧 / 主脚本):server.js 出首页时抽成
@@ -882,6 +884,8 @@
             margin: 11px 0;
         }
         #dplayer .dm-off-block.dg-dmoff-off,
+        #dplayer .dm-pick-toggle.dg-dmoff-off,
+        #dplayer .dm-pick-list.dg-dmoff-off,
         #dplayer .dg-mob-row.dg-dmoff-off {
             display: none !important;
         }
@@ -942,12 +946,77 @@
             font-size: 11px;
             opacity: 0.6;
         }
+        /* 🔁 弹幕不对?换一个:点开才列候选(见 danmakuStyle.mount 里 .dm-pick-*) */
+        #dplayer .dm-pick-head {
+            flex: 1;
+            min-width: 0;
+            white-space: nowrap;
+            font-size: 12px;
+            opacity: 0.85;
+        }
+        #dplayer .dm-pick-list {
+            display: none;
+            margin: 4px 0 8px;
+            max-height: 210px;
+            overflow-y: auto;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.06);
+        }
+        #dplayer .dm-pick-list.open {
+            display: block;
+        }
+        #dplayer .dm-pick-item {
+            padding: 7px 12px;
+            cursor: pointer;
+            font-size: 13px;
+            line-height: 1.35;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        #dplayer .dm-pick-item:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+        #dplayer .dm-pick-item.dm-pick-on {
+            color: var(--accent-text);
+        }
+        #dplayer .dm-pick-name {
+            display: block;
+            word-break: break-all;
+        }
+        #dplayer .dm-pick-meta {
+            display: block;
+            margin-top: 1px;
+            font-size: 11px;
+            opacity: 0.6;
+        }
+        #dplayer .dm-pick-reset {
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 12px;
+        }
+        #dplayer .dm-pick-reset.dm-pick-na {
+            opacity: 0.4;
+            cursor: default;
+        }
+        #dplayer .dm-pick-empty {
+            padding: 8px 12px;
+            font-size: 12px;
+            opacity: 0.6;
+        }
         @media (pointer: coarse), (max-width: 768px) {
             #dplayer .dm-off-btn {
                 min-height: 38px;
             }
             #dplayer .dm-off-reset {
                 padding: 6px 10px;
+            }
+            #dplayer .dm-pick-item {
+                padding: 10px 12px;
+            }
+            /* 手机竖屏面板本身就只有 ~120px 高、自己滚:列表不再套一层滚动 */
+            #dplayer .dm-pick-list {
+                max-height: none;
+                overflow: visible;
             }
         }
         /* 弹幕的原生齿轮项(显示弹幕/海量弹幕/弹幕透明度)已移到独立弹幕设置面板 → 齿轮里隐藏 */
@@ -1038,6 +1107,33 @@
            全部收进"设置"齿轮菜单(见 JS 的 .dg-mob-row 注入)。不做两行:两行控制栏会吃掉竖屏 16:9 画面(~200px 高)
            近一半,且进度条/手势区都要重排。桌面端(鼠标)完全不变。 */
         #dplayer .dg-mob-row { display: none; }
+        /* 🎨 画质增强:齿轮菜单里电脑、手机都有的一行(放在洗脑循环下面);开关就是手机专属行那个 .dg-mob-toggle */
+        #dplayer .dg-fx-row {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        #dplayer .dg-mob-toggle {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, .2);
+            transition: background .25s;
+            flex: none;
+        }
+        #dplayer .dg-mob-toggle.on { background: var(--accent); }
+        #dplayer .dg-mob-toggle::after {
+            content: '';
+            position: absolute;
+            top: 2px; left: 2px;
+            width: 18px; height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            transition: transform .25s;
+        }
+        #dplayer .dg-mob-toggle.on::after { transform: translateX(18px); }
         @media (pointer: coarse), (max-width: 768px) {
             #dplayer .dplayer-icons .dplayer-volume,
             #dplayer .dplayer-icons .dplayer-comment,
@@ -1080,26 +1176,6 @@
                 opacity: .6;
                 font-size: 12px;
             }
-            #dplayer .dg-mob-toggle {
-                position: relative;
-                width: 40px;
-                height: 22px;
-                border-radius: 20px;
-                background: rgba(255, 255, 255, .2);
-                transition: background .25s;
-                flex: none;
-            }
-            #dplayer .dg-mob-toggle.on { background: var(--accent); }
-            #dplayer .dg-mob-toggle::after {
-                content: '';
-                position: absolute;
-                top: 2px; left: 2px;
-                width: 18px; height: 18px;
-                border-radius: 50%;
-                background: #fff;
-                transition: transform .25s;
-            }
-            #dplayer .dg-mob-toggle.on::after { transform: translateX(18px); }
         }
 
         /* 📱 音量/亮度滑动手势指示器 */
@@ -1125,6 +1201,229 @@
             opacity: 1;
             visibility: visible;
         }
+
+        /* 🎛️ 播放器里的几样小东西(JS 见 <dg-player-ctl>)。画在画面上,一律白字深底,五个主题共用;只有当前集高亮用主色(播放器里 mono 的主色已换成白)。
+           ① 进度条上「片头结束 / 片尾开始」小竖线 */
+        #dplayer .dplayer-bar .dg-bar-mark {
+            position: absolute;
+            top: -2px;
+            bottom: -2px;
+            width: 3px;
+            margin-left: -1.5px;
+            border-radius: 1px;
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.85);
+            z-index: 2;
+        }
+        /* 命中区比 3px 宽一圈:悬停能看到 title(片头结束 / 片尾开始);点它照样是点进度条(DPlayer 按 clientX 算) */
+        #dplayer .dplayer-bar .dg-bar-mark::before {
+            content: '';
+            position: absolute;
+            left: -5px;
+            right: -5px;
+            top: -6px;
+            bottom: -6px;
+        }
+        /* ② 选集:控制栏按钮(文字)+ 面板 */
+        #dplayer .dplayer-icons .dg-eps-icon {
+            display: none !important;
+            width: auto !important;
+            min-width: 0 !important;
+            padding: 0 8px !important;
+        }
+        #dplayer.dg-has-eps .dplayer-icons .dg-eps-icon {
+            display: inline-block !important;
+        }
+        #dplayer .dg-eps-icon .dg-eps-txt {
+            display: flex;
+            align-items: center;
+            height: 100%;
+            font-size: 14px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+        }
+        #dplayer .dg-eps-icon:hover .dg-eps-txt { color: #fff; }
+        #dplayer .dg-eps-panel {
+            display: none;
+            position: absolute;
+            z-index: 40;
+            top: 12px;
+            right: 12px;
+            bottom: 56px;
+            width: 360px;
+            max-width: calc(100% - 24px);
+            flex-direction: column;
+            background: rgba(18, 18, 18, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            color: #fff;
+            font-size: 13px;
+            overflow: hidden;
+        }
+        #dplayer.dg-eps-open .dg-eps-panel { display: flex; }
+        #dplayer .dg-eps-head {
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 8px 8px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        #dplayer .dg-eps-title { font-size: 15px; font-weight: 600; }
+        #dplayer .dg-eps-sub { flex: 1; min-width: 0; font-size: 12px; opacity: 0.6; }
+        #dplayer .dg-eps-x {
+            flex: none;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 16px;
+            opacity: 0.8;
+            cursor: pointer;
+        }
+        #dplayer .dg-eps-x:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+        #dplayer .dg-eps-list {
+            position: relative;   /* 当前集 offsetTop 相对它算(滚到中间) */
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 10px 12px 12px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+            gap: 8px;
+            align-content: start;
+        }
+        #dplayer .dg-eps-list.dg-eps-long { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+        #dplayer .dg-eps-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 36px;
+            padding: 4px 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 13px;
+            line-height: 1.3;
+            text-align: center;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #dplayer .dg-eps-list.dg-eps-long .dg-eps-item { white-space: normal; word-break: break-all; min-height: 40px; }
+        #dplayer .dg-eps-item:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        #dplayer .dg-eps-item.on { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+        /* ③ 锁屏(只有触屏、只在全屏):左边中间;没锁时跟着控制栏显示 / 隐去,锁着时只在点一下画面后露 3 秒 */
+        #dplayer .dg-lock-btn {
+            display: none;
+            position: absolute;
+            z-index: 45;
+            left: 14px;
+            left: calc(14px + env(safe-area-inset-left, 0px));   /* 横屏刘海那边让开;不认 env() 的浏览器用上一行 */
+            top: 50%;
+            width: 44px;
+            height: 44px;
+            margin-top: -22px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            transition: opacity 0.25s;
+        }
+        @media (pointer: coarse) {
+            #dplayer.dg-fs .dg-lock-btn { display: flex; }
+            #dplayer.dg-fs.dplayer-hide-controller:not(.dg-locked) .dg-lock-btn,
+            #dplayer.dg-locked:not(.dg-lock-peek) .dg-lock-btn {
+                opacity: 0;
+                pointer-events: none;
+            }
+        }
+        /* 锁着:控制栏、各种菜单面板、中央播放键、跳过片头按钮全藏(弹幕 / 提示照常) */
+        #dplayer.dg-locked .dplayer-controller,
+        #dplayer.dg-locked .dplayer-controller-mask,
+        #dplayer.dg-locked .dplayer-mask,
+        #dplayer.dg-locked .dplayer-menu,
+        #dplayer.dg-locked .mobile-play-overlay,
+        #dplayer.dg-locked .desktop-play-overlay,
+        #dplayer.dg-locked .intro-skip-btn,
+        #dplayer.dg-locked .dm-settings-panel,
+        #dplayer.dg-locked .dg-eps-panel {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        /* ④ 线路信息:电脑在控制栏右边按钮前面(播放器 ≥900px 宽,JS 加 dg-wide);手机在齿轮菜单最后一行(两行:标题 + 小字) */
+        #dplayer .dplayer-icons .dg-line-info { display: none; }
+        #dplayer.dg-wide .dplayer-icons .dg-line-info:not(:empty) {
+            display: inline-block;
+            vertical-align: middle;
+            max-width: 320px;
+            padding-right: 8px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            line-height: 38px;
+            font-size: 12px;
+            font-variant-numeric: tabular-nums;
+            color: rgba(255, 255, 255, 0.72);
+            text-shadow: 0 0 2px rgba(0, 0, 0, 0.6);
+            pointer-events: none;
+        }
+        @media (pointer: coarse), (max-width: 768px) {
+            #dplayer.dg-has-eps .dplayer-icons .dg-eps-icon,
+            #dplayer.dg-wide .dplayer-icons .dg-line-info { display: none !important; }
+            /* 手机:面板贴右边占满高度(竖屏小播放器里就是整块盖住,点 × 关) */
+            #dplayer .dg-eps-panel {
+                top: 0;
+                right: 0;
+                bottom: 0;
+                width: 420px;
+                max-width: 100%;
+                border-width: 0 0 0 1px;
+                border-radius: 0;
+                padding-right: env(safe-area-inset-right, 0px);
+            }
+            #dplayer .dg-eps-item { min-height: 40px; }
+            #dplayer .dg-mob-row[data-dg="lineinfo"] {
+                display: block !important;
+                height: auto !important;
+                padding-top: 7px;
+                padding-bottom: 7px;
+                cursor: default;
+            }
+            #dplayer .dg-mob-row[data-dg="lineinfo"] .dg-line-info-val {
+                display: block;
+                padding: 3px 10px 0;
+                font-size: 11px;
+                line-height: 1.4;
+                opacity: 0.72;
+                font-variant-numeric: tabular-nums;
+            }
+        }
+        /* 手机横屏全屏:控制栏放得下,「选集」按钮也出来 */
+        @media (pointer: coarse) and (orientation: landscape) and (min-width: 560px) {
+            #dplayer.dg-has-eps.dg-fs .dplayer-icons .dg-eps-icon { display: inline-block !important; }
+        }
+        #dplayer:not(.dg-has-eps) .dg-mob-row[data-dg="eps"],
+        #dplayer .dg-mob-row.dg-ctl-off[data-dg] { display: none !important; }
 
         /* ⬇️ 离线缓存：入口按钮(与"刷新线路"同款) + 面板 */
         .offline-entry-btn {
@@ -1348,6 +1647,30 @@
         }
         .scale-seg button:hover { background: rgba(var(--fg-rgb), 0.1); color: var(--text-2); }
         .scale-seg button.active { background: rgba(var(--accent-rgb), 0.2); border-color: rgba(var(--accent-rgb), 0.5); color: var(--text-1); font-weight: 600; }
+
+        /* 🔘 按钮大小(偏好设置「按钮大小」小 / 中 / 大,2026-12-08 用户要的:手机上按钮好点)。
+           <html data-btn="s|l">(head 里一进页面就挂上),中 = 不挂属性 = 一切原样,所以「中」不可能弄坏任何东西。
+           做法:按钮一律用 zoom 等比缩放 —— 字、图标、内边距、圆角一起变,不用给一百多种按钮各写一套尺寸。
+           · 卡片 / 格子形状的 <button>(推荐卡、主题预览、日历日期格、分类大格子、设置里整行的入口……)不算按钮,不缩放;
+           · 按钮里面的按钮不再缩放一次(zoom 会叠乘);
+           · 播放器里另算(见下):控制栏两组图标一起缩放,控制栏高度、进度条离底距离按同一个倍数跟着变,否则图标会压到进度条上;
+           · 电视模式不管(遥控器界面有自己的尺寸);不认识 zoom / :is() 的老浏览器整条规则作废 = 原样。 */
+        html[data-btn="s"] { --dg-btn-k: 0.88; }
+        html[data-btn="l"] { --dg-btn-k: 1.2; }
+        html[data-btn] body:not(.tv-mode) :is(button, .btn, [role="button"], [role="switch"], .source-pill, .ep-btn, .offline-entry-btn, .dg-pt-btn, .close-btn, .settings-switch, .expand-toggle, .history-delete-btn, .dm-off-btn, .btn-app, .tv-mode-toggle, .sort-toggle-icon):not(.rel-card, .theme-opt, .sl-card, .catdir-tile, .cal-day, .aif-item, .set-row, .pl-sheet-row, .voice-orb, .home-skel-card, .dgp, .fav-week-show, .browse-sticky-main, .dg-eps-dock-foot):not(:is(button, .btn, [role="button"], .source-pill, .ep-btn, #dplayer) *) {
+            zoom: var(--dg-btn-k);
+        }
+        html[data-btn] body:not(.tv-mode) #dplayer .dplayer-icons,
+        html[data-btn] body:not(.tv-mode) #dplayer .dg-lock-btn { zoom: var(--dg-btn-k); }
+        html[data-btn] body:not(.tv-mode) #dplayer .dplayer-controller { height: calc(41px * var(--dg-btn-k)) !important; }
+        html[data-btn] body:not(.tv-mode) #dplayer .dplayer-bar-wrap { bottom: calc(33px * var(--dg-btn-k)) !important; }
+        /* 右下角 APP / 齿轮 / 回到顶部三个浮动按钮都在上面的规则里,位置(right / bottom)也被同一个倍数乘,叠在一起照样对齐;
+           手机上推送提醒小卡片右边留了 72px 给这一列,放大后跟着让开 */
+        @media (max-width: 768px) { html[data-btn] body:not(.tv-mode) .pask { right: calc(72px * var(--dg-btn-k)); } }
+        @media (pointer: coarse), (max-width: 768px) {
+            html[data-btn] body:not(.tv-mode) #dplayer .dplayer-controller { height: calc(52px * var(--dg-btn-k)) !important; }
+            html[data-btn] body:not(.tv-mode) #dplayer .dplayer-bar-wrap { bottom: calc(36px * var(--dg-btn-k)) !important; }
+        }
 
         /* 3. 进度条拖动点 - 发光效果 */
         .dplayer-bar-wrap .dplayer-thumb {
@@ -4654,6 +4977,167 @@
         .video-meta .src-tag {
             margin-left: 6px;
             vertical-align: middle;
+        }
+
+        /* 集号 / 手机「全部 N 集」只有默认风格用(见下面「🎬 播放页 · 默认风格」),其他风格一直藏着 */
+        .ep-btn .ep-num, .dg-ep-all { display: none; }
+
+        /* 🎬 播放页 · 默认风格(2026-12-08 改版,用户嫌原来的「土」):视频放最上面;电脑上多集的剧右边一栏是选集(.dg-pl2),
+           片名 / 线路 / 简介 / 推荐 / 评论在视频下面;手机上视频贴边吸顶,选集一行横滑(「全部 N 集」展开成网格)。
+           · 只认 html[data-style="default"]:黑白 / 霓虹 / 胶片 / 杂志四个风格的播放页各有设计,DOM 没动(只加了 data-sec 和 .ep-num),样子不变;
+             电视遥控模式(body.tv-mode)也不套,焦点顺序跟着 DOM 走,换了视觉顺序遥控器会乱跳
+           · .controls-area 在这里 display:contents:它的几块(简介 / 线路 / 选集 / 推荐 / 评论)直接当 .player-layout 网格的格子排顺序、放右栏;
+             那张大灰卡片(背景 / 边框 / 内边距)随之没了,改靠留白分区
+           · 颜色收敛:红色只留给「正在播的那一集」、选中线路的描边和进度条;线路分组标签只剩彩色字,不再是彩色小块
+           · 播放器 .player-box 和祖先照旧不加 transform / filter / contain(网页全屏的 fixed 会被困住);右栏的 contain:size 在兄弟节点上,不碍事 */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            align-items: start;
+            row-gap: 28px;
+            max-width: 1240px;
+        }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .controls-area { display: contents; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .player-box { order: 1; margin: 0; border: 0; border-radius: 14px; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.32); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .video-header { order: 2; margin: 0; gap: 12px 20px; align-items: center; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod [data-sec="lines"] { order: 3; margin: 0 !important; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod [data-sec="eps"] { order: 4; margin: 0; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2 [data-sec="eps"] { order: 3; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2 [data-sec="lines"] { order: 4; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod [data-sec="intro"] { order: 5; margin: 0 !important; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .controls-area > .rel-sec { order: 6; margin: 0; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .controls-area > .ucm { order: 7; margin: 0; }
+
+        /* 片名一行:标题小一号、按钮变成浅色胶囊;每天免费时间去掉金色胶囊框,只留一行字 + 登录按钮(它是转化入口,按钮照旧醒目) */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-title { font-size: 1.6rem; font-weight: 700; margin-bottom: 4px; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-meta { font-size: 13px; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-meta .src-tag,
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .src-group-head .src-tag { background: none; border: 0; padding: 0; font-size: 12px; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .fav-heart { width: 34px; height: 34px; font-size: 15px; border-color: transparent; background: rgba(var(--fg-rgb), 0.07); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .fav-heart.on { background: rgba(var(--accent-rgb), 0.12); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .btn-cast { padding: 8px 15px; font-size: 13px; font-weight: 500; background: rgba(var(--fg-rgb), 0.07); border-color: transparent; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .btn-cast:hover { transform: none; background: rgba(var(--fg-rgb), 0.13); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .trial-bar { padding: 0; background: none; border: 0; font-size: 12.5px; margin-top: 8px; }
+
+        /* 小节标题:不再是灰色大写小字,改成正常的小标题;一行放不下时按钮换到下一行,标题本身不折断(原来手机上「切换线\n路」) */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .panel-title {
+            font-size: 16px; font-weight: 600; color: var(--text-2); letter-spacing: 0; text-transform: none;
+            margin-bottom: 12px; flex-wrap: wrap; row-gap: 8px; white-space: nowrap;
+        }
+
+        /* 线路:浅底圆角块,选中 = 红色描边 + 淡红底(不再整块涂红,角标恢复本色) */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-list { gap: 8px; margin-bottom: 0; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill {
+            min-height: 40px; padding: 6px 12px; border-radius: 10px; background: rgba(var(--fg-rgb), 0.05);
+            border: 1px solid transparent; color: var(--text-4); box-shadow: none;
+        }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill:hover { background: rgba(var(--fg-rgb), 0.1); border-color: transparent; color: var(--text-1); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active { background: rgba(var(--accent-rgb), 0.12); border-color: rgba(var(--accent-rgb), 0.75); color: var(--text-1); box-shadow: none; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-res { color: var(--src-chip-text); background: none; border-color: var(--src-chip-border); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-res.hd { color: var(--text-1); border-color: rgba(var(--fg-rgb), 0.45); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-res.uhd { color: #f5c518; border-color: rgba(245, 197, 24, 0.6); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-geo { color: var(--src-unknown); background: none; border-color: var(--src-chip-border); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .src-vip { color: var(--gold); background: rgba(var(--gold-rgb), 0.14); border-color: rgba(var(--gold-rgb), 0.55); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-g { color: var(--src-clean); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-y { color: var(--src-insert); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill.active .spd-r { color: var(--src-unreach); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .src-group-head { font-size: 12px; color: var(--text-8); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .src-group-head:not(:first-child) { border-top: 0; padding-top: 8px; margin-top: 2px; }
+        /* 「N 条」一眼就能数出来,默认风格不显示(12-08 用户:不重要的信息砍掉);mono / neon 风格把它当装饰,照留 */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .src-group-head .src-group-count { display: none; }
+        /* 电脑上线路排成整行均分的格子:按内容宽度一个挨一个排时,线路少的组只占左边一截、右边整片空着(12-08 用户:「都挤在左半边」)。
+           每格里站名 + 测速点在左,画质 / 会员 / 可能有广告靠右。手机上照旧一个挨一个排(两列放不下角标) */
+        @media (min-width: 761px) {
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-list > .src-group-head,
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-list > .src-len-note { grid-column: 1 / -1; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill .latency-dot { margin-right: auto; }
+        }
+
+        /* 选集:只写集号的小方块,正在播的那一集 = 唯一的实心红块 */
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 8px; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid.ep-grid-long { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-btn {
+            min-height: 42px; padding: 6px 6px; border-radius: 10px; background: rgba(var(--fg-rgb), 0.055);
+            border: 1px solid transparent; color: var(--text-3); font-size: 14px; font-variant-numeric: tabular-nums;
+        }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-btn:hover { background: rgba(var(--fg-rgb), 0.11); border-color: transparent; color: var(--text-1); }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-btn.has-num .ep-name { display: none; }
+        html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-btn .ep-num { display: inline; }
+
+        /* 💻 选集「放到下面 / 放到右边」小按钮(用户自己挑,记在本机 donggua_eps_dock):只在电脑宽屏、多集的剧上出现;
+           放到下面 = 播放页加 .dg-eps-below,下面这段右栏样式不再生效,选集排在片名下面、线路上面(和手机一样的顺序) */
+        .dg-eps-dock { display: none; }
+        @media (min-width: 1000px) {
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2 .dg-eps-dock {
+                display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; font-size: 12px; font-weight: 400;
+                color: var(--text-8); background: none; border: 1px solid var(--line-3); border-radius: calc(4px * var(--radius-k)); cursor: pointer; transition: all 0.2s;
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2 .dg-eps-dock:hover { color: var(--text-1); border-color: var(--line-6); }
+            /* 右栏时:标题行只有 262px,再塞一个按钮就折成两行(12-08 用户:太丑)→ 改成吸在栏底的一条「↓ 放到视频下面」 */
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) .dg-eps-dock-foot {
+                display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% + 28px);
+                position: sticky; bottom: 0; z-index: 2; margin: 12px -14px 0; padding: 10px 0;
+                background: var(--surface-1); border: 0; border-top: 1px solid var(--line-2); color: var(--text-8); font-size: 12px; cursor: pointer;
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) .dg-eps-dock-foot:hover { color: var(--text-1); }
+        }
+        .dg-eps-dock-foot { display: none; }
+        /* 💻 电脑:多集的剧右边一栏放选集,高度 = 视频高度(contain:size 让它不撑高这一行),集多了栏里自己滚;小节标题吸在栏顶 */
+        @media (min-width: 1000px) {
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) {
+                max-width: 1560px;
+                grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px);
+                column-gap: 20px;
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) > .player-box { grid-column: 1; grid-row: 1; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) > .video-header,
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) > .controls-area > :not([data-sec="eps"]) { grid-column: 1 / -1; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) [data-sec="eps"] {
+                grid-column: 2; grid-row: 1; align-self: stretch; contain: size; overflow-y: auto; overscroll-behavior: contain;
+                padding: 0 14px; border-radius: 14px; background: var(--surface-1); scrollbar-width: thin;   /* 底边留白由栏底「放到视频下面」那条给 */
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) [data-sec="eps"] > .panel-title {
+                position: sticky; top: 0; z-index: 2; margin: 0 -14px 10px; padding: 14px 14px 10px; background: var(--surface-1);
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) [data-sec="eps"] .ep-grid { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-pl2:not(.dg-eps-below) [data-sec="eps"] .ep-grid.ep-grid-long { grid-template-columns: minmax(0, 1fr); }
+        }
+
+        /* 📱 手机:视频贴边、吸在顶上(让开 iOS 状态栏;上面那条阴影把状态栏那一段也涂成底色,滚上去的内容不会从视频上方露出来);
+           其余内容左右留 16px;关闭钮缩小、半透明黑底,压在视频右上角 */
+        @media (max-width: 760px) {
+            /* 手机改成 flex 竖排(order 照样排顺序):网格里格子的包含块是它自己那一格,sticky 只能在那一格里动 = 吸不住 */
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod {
+                display: flex; flex-direction: column; gap: 20px; align-items: stretch;   /* 不拉伸的话横滑那一行会按内容宽度把整块撑到上千像素 */
+                padding: var(--dg-sat, env(safe-area-inset-top, 0px)) 0 40px;
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .player-box {
+                position: sticky !important; top: var(--dg-sat, env(safe-area-inset-top, 0px)); z-index: 30;   /* 模板上写死了 style="position: relative" */
+                border-radius: 0; box-shadow: 0 -120px 0 0 var(--bg);
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .video-header,
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod > .controls-area > * { margin-left: 16px !important; margin-right: 16px !important; }
+            html[data-style="default"] body:not(.tv-mode) .detail-overlay > .close-btn {
+                top: calc(var(--dg-sat, env(safe-area-inset-top, 0px)) + 8px); right: 10px; width: 34px; height: 34px;
+                background: rgba(0, 0, 0, 0.45); color: #fff; border-color: rgba(255, 255, 255, 0.18);
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-header { gap: 10px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-title { font-size: 20px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .video-title-row { gap: 8px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .btn-cast { font-size: 0; gap: 0; width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: 50%; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .btn-cast i { font-size: 15px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .panel-title { font-size: 15px; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .source-pill { padding: 6px 10px; font-size: 13px; }
+            /* 选集一行横滑;点标题右边的「全部 N 集」展开成网格 */
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .dg-ep-all { display: inline-flex; order: 9; margin-left: 12px; font-size: 13px; font-weight: 400; color: var(--text-7); cursor: pointer; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid:not(.dg-ep-open) {
+                display: flex; overflow-x: auto; gap: 8px; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch;
+            }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid:not(.dg-ep-open)::-webkit-scrollbar { display: none; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid:not(.dg-ep-open) .ep-btn { flex: 0 0 auto; min-width: 52px; scroll-snap-align: start; }
+            html[data-style="default"] body:not(.tv-mode) .player-layout.dg-vod .ep-grid.ep-grid-long:not(.dg-ep-open) .ep-btn { min-width: 132px; max-width: 170px; }
         }
 
         /* 展开/收起按钮 */
@@ -7990,6 +8474,773 @@
             .mgs-mast-top { font-size: 11px; letter-spacing: 0.14em; }
             .mgs-mast-h { margin: 6px 0 12px; }
         }
+        /* ═══════════ <dg-player-skin-css> 播放器统一外观:控制栏 · 齿轮菜单 · 弹幕设置 · 选集 · 画面上的按钮和提示(JS 见 <dg-player-skin>) ═══════════
+           只有三条规矩:
+             ① 一套图标:24 格线性图标(播放 / 暂停 / 下一集是实心),DPlayer 自带 SVG、Font Awesome、文字按钮全换掉;
+             ② 悬停一律只是「淡底 + 变亮」——不变色、不放大、不转圈;主色只表示「状态 / 进度」(进度条、开关、选中、当前集);
+             ③ 所有面板一个样子:同一底色、圆角、行高、开关、滑块。
+           每个主题只改下面这组 --pl-* 变量(画面上的东西一律深底,和网页亮 / 暗无关)。 */
+        html #dplayer {
+            --pl-accent: var(--accent, #e50914);
+            --pl-on-accent: var(--on-accent, #fff);
+            --pl-played: var(--pl-accent);
+            --pl-ink: rgba(255, 255, 255, 0.88);
+            --pl-ink-hi: #fff;
+            --pl-ink-2: rgba(255, 255, 255, 0.6);
+            --pl-ink-3: rgba(255, 255, 255, 0.42);
+            --pl-hover: rgba(255, 255, 255, 0.13);
+            --pl-press: rgba(255, 255, 255, 0.22);
+            --pl-hover-ink: #fff;
+            --pl-glow: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
+            --pl-glow-hi: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.4));
+            --pl-scrim: 0, 0, 0;
+            --pl-panel: rgba(24, 24, 28, 0.96);
+            --pl-panel-line: rgba(255, 255, 255, 0.09);
+            --pl-panel-top: 1px solid rgba(255, 255, 255, 0.09);
+            --pl-row-hover: rgba(255, 255, 255, 0.08);
+            --pl-sep: rgba(255, 255, 255, 0.08);
+            --pl-chip: rgba(255, 255, 255, 0.09);
+            --pl-chip-hover: rgba(255, 255, 255, 0.16);
+            --pl-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+            --pl-tip: rgba(18, 18, 22, 0.94);
+            --pl-r-btn: 10px;
+            --pl-r-panel: 14px;
+            --pl-r-row: 8px;
+            --pl-r-chip: 8px;
+            --pl-r-sw: 999px;
+            --pl-r-knob: 50%;
+            --pl-r-bar: 2px;
+            --pl-r-big: 50%;
+            --pl-clip: none;
+            --pl-stroke: 1.8;
+            --pl-cap: round;
+            --pl-join: round;
+            --pl-icon: 22px;
+            --pl-btn: 40px;
+            --pl-font-num: inherit;
+            --pl-font-title: inherit;
+            --pl-title-weight: 600;
+            --pl-track: rgba(255, 255, 255, 0.24);
+            --pl-loaded: rgba(255, 255, 255, 0.4);
+            --pl-sw-off: rgba(255, 255, 255, 0.24);
+            --pl-knob: #fff;
+            --pl-knob-on: #fff;
+            --pl-big-bg: rgba(0, 0, 0, 0.45);
+            --pl-big-ink: #fff;
+            --pl-big-line: rgba(255, 255, 255, 0.22);
+        }
+        /* 黑白:白当主色(选中、开关、进度都是白),开关圆点反黑;全直角、方头线条、不要阴影;面板纯黑 + 白细框 */
+        html[data-style="mono"] #dplayer {
+            --pl-accent: #fff; --pl-on-accent: #000; --pl-knob-on: #000;
+            --pl-hover: rgba(255, 255, 255, 0.16);
+            --pl-glow: none; --pl-glow-hi: none;
+            --pl-panel: rgba(0, 0, 0, 0.96); --pl-panel-line: rgba(255, 255, 255, 0.34); --pl-panel-top: 1px solid rgba(255, 255, 255, 0.34);
+            --pl-row-hover: rgba(255, 255, 255, 0.12); --pl-sep: rgba(255, 255, 255, 0.2);
+            --pl-shadow: none; --pl-tip: #000;
+            --pl-r-btn: 0; --pl-r-panel: 0; --pl-r-row: 0; --pl-r-chip: 0; --pl-r-sw: 0; --pl-r-knob: 0; --pl-r-bar: 0; --pl-r-big: 0;
+            --pl-cap: square; --pl-join: miter; --pl-stroke: 1.7;
+            --pl-big-bg: #fff; --pl-big-ink: #000; --pl-big-line: #fff;
+        }
+        /* 霓虹:洋红主色、进度条洋红→青;悬停是青色发光(每个按钮都一样);面板深紫 + 青细框 + 切角,数字用等宽字 */
+        html[data-style="neon"] #dplayer {
+            --pl-played: linear-gradient(90deg, var(--accent), var(--neon-cyan));
+            --pl-hover: rgba(var(--neon-cyan-rgb), 0.12); --pl-press: rgba(var(--neon-cyan-rgb), 0.24);
+            --pl-hover-ink: var(--neon-cyan);
+            --pl-glow-hi: drop-shadow(0 0 4px rgba(var(--neon-cyan-rgb), 0.9));
+            --pl-scrim: 10, 6, 26;
+            --pl-panel: rgba(13, 9, 30, 0.95); --pl-panel-line: rgba(var(--neon-cyan-rgb), 0.34); --pl-panel-top: 1px solid rgba(var(--neon-cyan-rgb), 0.34);
+            --pl-row-hover: rgba(var(--neon-cyan-rgb), 0.1); --pl-sep: rgba(var(--neon-cyan-rgb), 0.16);
+            --pl-chip: rgba(var(--neon-cyan-rgb), 0.08); --pl-chip-hover: rgba(var(--neon-cyan-rgb), 0.18);
+            --pl-shadow: 0 0 22px rgba(var(--accent-rgb), 0.25), 0 16px 40px rgba(0, 0, 0, 0.55);
+            --pl-tip: rgba(13, 9, 30, 0.96);
+            --pl-r-btn: 0; --pl-r-panel: 0; --pl-r-row: 0; --pl-r-chip: 0; --pl-r-sw: 2px; --pl-r-knob: 1px; --pl-r-bar: 0; --pl-r-big: 0;
+            --pl-clip: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            --pl-font-num: var(--neon-mono); --pl-font-title: var(--neon-mono);
+            --pl-big-bg: rgba(13, 9, 30, 0.72); --pl-big-line: rgba(var(--neon-cyan-rgb), 0.6);
+        }
+        /* 胶片:琥珀主色、暖黑面板和暖白字、小圆角;时间 / 数字 / 标题用打字机字 */
+        html[data-style="film"] #dplayer {
+            --pl-ink: rgba(252, 241, 222, 0.9); --pl-ink-hi: #fffaf0; --pl-ink-2: rgba(252, 241, 222, 0.6); --pl-ink-3: rgba(252, 241, 222, 0.42);
+            --pl-hover: rgba(255, 233, 200, 0.13); --pl-hover-ink: #fffaf0;
+            --pl-scrim: 22, 14, 5;
+            --pl-panel: rgba(30, 23, 15, 0.96); --pl-panel-line: rgba(var(--accent-rgb), 0.26); --pl-panel-top: 1px solid rgba(var(--accent-rgb), 0.26);
+            --pl-row-hover: rgba(255, 233, 200, 0.08); --pl-sep: rgba(255, 233, 200, 0.1);
+            --pl-chip: rgba(255, 233, 200, 0.08); --pl-chip-hover: rgba(255, 233, 200, 0.15);
+            --pl-tip: rgba(30, 23, 15, 0.96);
+            --pl-r-btn: 4px; --pl-r-panel: 4px; --pl-r-row: 2px; --pl-r-chip: 2px; --pl-r-sw: 3px; --pl-r-knob: 2px; --pl-r-bar: 0;
+            --pl-font-num: var(--font-type); --pl-font-title: var(--font-type);
+            --pl-big-bg: rgba(30, 23, 15, 0.62); --pl-big-line: rgba(var(--accent-rgb), 0.55);
+        }
+        /* 杂志:红主色;几乎直角,面板顶上一道主色粗线(刊头线),标题用衬线 */
+        html[data-style="magazine"] #dplayer {
+            --pl-panel: rgba(16, 16, 16, 0.97); --pl-panel-line: rgba(255, 255, 255, 0.12);
+            --pl-panel-top: 3px solid var(--accent);
+            --pl-r-btn: 2px; --pl-r-panel: 2px; --pl-r-row: 0; --pl-r-chip: 0; --pl-r-bar: 0;
+            --pl-font-title: var(--mag-serif); --pl-title-weight: 700;
+            --pl-stroke: 1.6;
+        }
+        @media (pointer: coarse), (max-width: 768px) {
+            html #dplayer { --pl-icon: 24px; --pl-btn: 52px; }
+        }
+
+        /* ── 图标本身 ── */
+        html #dplayer svg.dgi {
+            display: block;
+            flex: none;
+            width: var(--pl-icon);
+            height: var(--pl-icon);
+            fill: none;
+            stroke: currentColor;
+            stroke-width: var(--pl-stroke);
+            stroke-linecap: var(--pl-cap);
+            stroke-linejoin: var(--pl-join);
+            overflow: visible;
+            filter: none;
+            transform: none !important;
+            transition: none !important;
+        }
+        html #dplayer svg.dgi path, html #dplayer svg.dgi rect, html #dplayer svg.dgi circle { fill: none !important; }
+        html #dplayer svg.dgi .f { fill: currentColor !important; stroke: none; }
+
+        /* ── 控制栏:去掉毛玻璃(糊、还费 GPU),底下一层往上淡出的暗渐变托住按钮和进度条 ── */
+        html #dplayer .dplayer-controller {
+            background: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html #dplayer .dplayer-controller-mask {
+            height: 112px;
+            background: linear-gradient(to top, rgba(var(--pl-scrim), 0.72) 0%, rgba(var(--pl-scrim), 0.34) 48%, rgba(var(--pl-scrim), 0) 100%) !important;
+        }
+        /* 两组按钮排成一行 flex:原来 inline-block 之间的空白字符让间距忽大忽小(发弹幕评论模式下 DPlayer 要藏这两组,不碰) */
+        html #dplayer .dplayer-controller:not(.dplayer-controller-comment) .dplayer-icons-left,
+        html #dplayer .dplayer-controller:not(.dplayer-controller-comment) .dplayer-icons-right {
+            display: flex;
+            align-items: center;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-full { display: flex; align-items: center; height: 100%; }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon {
+            flex: none;
+            width: var(--pl-btn) !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+            margin: 0 1px !important;
+            color: var(--pl-ink);
+            background: transparent !important;
+            border: 0 !important;
+            border-radius: var(--pl-r-btn) !important;
+            box-shadow: none !important;
+            outline: none !important;
+            transform: none !important;
+            vertical-align: middle;
+            transition: background-color 0.15s ease, color 0.15s ease !important;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon .dplayer-icon-content {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            opacity: 1 !important;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-play-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon svg.dgi { filter: var(--pl-glow); }
+        @media (hover: hover) {
+            html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon:hover {
+                background: var(--pl-hover) !important;
+                color: var(--pl-hover-ink);
+            }
+            html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon:hover svg.dgi { filter: var(--pl-glow-hi); }
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon:active { background: var(--pl-press) !important; }
+        /* 打开着的面板,它的按钮保持「按下」的淡底(齿轮 / 弹幕设置 / 选集一样) */
+        html #dplayer .dplayer-setting:has(.dplayer-setting-box-open) .dplayer-setting-icon,
+        html #dplayer:has(.dm-settings-panel[style*="block"]) .dplayer-dmset-icon,
+        html #dplayer.dg-eps-open .dg-eps-icon {
+            background: var(--pl-hover) !important;
+            color: var(--pl-hover-ink);
+        }
+        /* 键盘 / 遥控器才显示焦点框;鼠标点过的按钮不再留一圈白框 */
+        html #dplayer .dplayer-icon:focus { outline: none !important; box-shadow: none !important; }
+        html #dplayer .dplayer-icon:focus-visible {
+            outline: 2px solid var(--pl-ink-hi) !important;
+            outline-offset: -2px !important;
+            background: var(--pl-hover) !important;
+        }
+        html #dplayer .dplayer-icons.dplayer-icons-right .dplayer-icon { margin: 0 1px !important; }
+        /* 时间:等宽数字,当前时间亮、总时长暗一档 */
+        html #dplayer .dplayer-icons .dplayer-time {
+            color: var(--pl-ink-2);
+            font-family: var(--pl-font-num);
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.01em;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+            margin-left: 4px;
+        }
+        html #dplayer .dplayer-icons .dplayer-time .dplayer-ptime { color: var(--pl-ink-hi); text-shadow: none !important; }
+        html #dplayer .dplayer-icons .dplayer-time .dplayer-dtime { text-shadow: none !important; }
+        html #dplayer .dplayer-icons .dg-line-info { color: var(--pl-ink-2); font-family: var(--pl-font-num); }
+
+        /* ── 进度条:细条、实心主色;悬停变粗、出圆点(触屏一直有圆点) ── */
+        html #dplayer .dplayer-bar-wrap .dplayer-bar {
+            height: 3px !important;
+            background: var(--pl-track) !important;
+            border-radius: var(--pl-r-bar);
+            transition: height 0.12s ease, margin 0.12s ease;
+        }
+        html #dplayer .dplayer-bar-wrap .dplayer-bar .dplayer-loaded,
+        html #dplayer .dplayer-bar-wrap .dplayer-bar .dplayer-played {
+            height: 100% !important;
+            border-radius: var(--pl-r-bar);
+        }
+        html #dplayer .dplayer-bar-wrap .dplayer-bar .dplayer-loaded { background: var(--pl-loaded) !important; }
+        html #dplayer .dplayer-bar-wrap .dplayer-bar .dplayer-played { background: var(--pl-played) !important; box-shadow: none !important; }
+        html #dplayer .dplayer-bar-wrap .dplayer-thumb {
+            top: 50% !important;
+            right: 0 !important;
+            width: 13px !important;
+            height: 13px !important;
+            margin: -6.5px -6.5px 0 0 !important;
+            background: var(--pl-knob) !important;
+            border: 0 !important;
+            border-radius: var(--pl-r-knob) !important;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+            transform: scale(0) !important;
+            transition: transform 0.12s ease !important;
+        }
+        @media (hover: hover) {
+            html #dplayer .dplayer-bar-wrap:hover .dplayer-bar { height: 5px !important; margin-top: -1px; }
+            html #dplayer .dplayer-bar-wrap:hover .dplayer-thumb { transform: scale(1) !important; }
+        }
+        html #dplayer .dplayer-bar-wrap .dplayer-bar-time {
+            background: var(--pl-tip) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border: 1px solid var(--pl-panel-line) !important;
+            border-radius: var(--pl-r-row) !important;
+            box-shadow: none !important;
+            padding: 4px 8px !important;
+            font-family: var(--pl-font-num);
+            font-size: 12px !important;
+            font-weight: 500 !important;
+            font-variant-numeric: tabular-nums;
+            color: var(--pl-ink-hi) !important;
+        }
+        /* 音量条:和进度条同一套颜色 */
+        html #dplayer .dplayer-volume-bar-wrap .dplayer-volume-bar { background: var(--pl-track) !important; border-radius: var(--pl-r-bar); }
+        html #dplayer .dplayer-volume-bar-wrap .dplayer-volume-bar .dplayer-volume-bar-inner { background: var(--pl-accent) !important; border-radius: var(--pl-r-bar); }
+        html #dplayer .dplayer-volume-bar-wrap .dplayer-thumb {
+            background: var(--pl-knob) !important;
+            border-radius: var(--pl-r-knob) !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+        }
+
+        /* ── 所有面板共用:齿轮菜单 / 右键菜单 / 弹幕设置 / 选集 / 弹幕颜色 ── */
+        html #dplayer .dplayer-setting-box,
+        html #dplayer .dplayer-menu,
+        html #dplayer .dm-settings-panel,
+        html #dplayer .dg-eps-panel,
+        html #dplayer .dplayer-comment-setting-box,
+        html #dplayer .dplayer-info-panel {
+            background: var(--pl-panel) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border: 1px solid var(--pl-panel-line) !important;
+            border-top: var(--pl-panel-top) !important;
+            border-radius: var(--pl-r-panel) !important;
+            box-shadow: var(--pl-shadow) !important;
+            clip-path: var(--pl-clip);
+            color: var(--pl-ink);
+        }
+        /* 齿轮菜单:淡入 + 往上浮 6px(原来是从中心「啪」地放大) */
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-setting .dplayer-setting-box {
+            width: 252px;
+            padding: 6px !important;
+            box-sizing: border-box;
+            transform-origin: 100% 100%;
+            transform: translateY(6px) !important;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s linear 0.16s !important;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-setting .dplayer-setting-box.dplayer-setting-box-open {
+            transform: none !important;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.16s ease, transform 0.16s ease !important;
+        }
+        html #dplayer .dplayer-controller .dplayer-icons .dplayer-setting .dplayer-setting-box.dplayer-setting-box-narrow { width: 168px; text-align: left; }
+        html #dplayer .dplayer-setting-box .dplayer-setting-item,
+        html #dplayer .dplayer-setting-box .dplayer-setting-speed-item {
+            position: relative;
+            height: auto !important;
+            min-height: 40px;
+            margin: 0 !important;
+            padding: 0 10px !important;
+            box-sizing: border-box;
+            align-items: center;
+            gap: 12px;
+            color: var(--pl-ink) !important;
+            font-weight: 400 !important;
+            line-height: 1.3;
+            background: transparent !important;
+            border: 0 !important;
+            border-radius: var(--pl-r-row) !important;
+            transform: none !important;
+            transition: background-color 0.12s ease !important;
+        }
+        html #dplayer .dplayer-setting-origin-panel > .dplayer-setting-item:not(.dg-mob-row),
+        html #dplayer .dplayer-setting-ad-filter > .dplayer-setting-item,
+        html #dplayer .dplayer-setting-speed-panel > .dplayer-setting-speed-item { display: flex; }
+        @media (hover: hover) {
+            html #dplayer .dplayer-setting-box .dplayer-setting-item:hover,
+            html #dplayer .dplayer-setting-box .dplayer-setting-speed-item:hover,
+            html #dplayer .dplayer-menu .dplayer-menu-item:hover {
+                background: var(--pl-row-hover) !important;
+                color: var(--pl-ink-hi) !important;
+            }
+        }
+        html #dplayer .dplayer-setting-box .dplayer-label {
+            flex: 1;
+            min-width: 0;
+            padding: 0 !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: inherit !important;
+            font-size: 14px !important;
+            text-align: left;
+        }
+        html #dplayer .dplayer-setting-box .dg-ri {
+            width: 18px;
+            height: 18px;
+            color: var(--pl-ink-2);
+        }
+        html #dplayer .dplayer-setting-box .dplayer-setting-item:hover .dg-ri { color: var(--pl-ink); }
+        /* 右边:当前值 + 小箭头,或者开关 */
+        html #dplayer .dplayer-setting-box .dplayer-toggle {
+            position: static !important;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            width: auto !important;
+            height: auto !important;
+            margin-left: auto;
+            font-size: 13px;
+        }
+        html #dplayer .dplayer-setting-box .dg-mob-arrow {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            flex: none;
+            margin-left: auto;
+            color: var(--pl-ink-2);
+            font-size: 13px !important;
+            opacity: 1 !important;
+        }
+        html #dplayer .dplayer-setting-box .dg-rv {
+            color: var(--pl-ink-2);
+            font-family: var(--pl-font-num);
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        html #dplayer .dplayer-setting-box .dg-chev { width: 16px; height: 16px; color: var(--pl-ink-3); }
+        html #dplayer .dplayer-setting-ad-filter { border: 0 !important; margin: 0 !important; padding: 0 !important; }
+        html #dplayer .dplayer-setting-ad-filter > .dplayer-setting-item { opacity: 1 !important; }
+        /* 速度子菜单:当前那档前面一个主色对勾,不再整行红底 */
+        html #dplayer .dplayer-setting-box .dplayer-setting-speed-item { min-height: 36px; padding-left: 36px !important; }
+        html #dplayer .dplayer-setting-speed-item .dg-check {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            width: 18px;
+            height: 18px;
+            margin-top: -9px;
+            color: var(--pl-accent);
+            visibility: hidden;
+        }
+        html #dplayer .dplayer-setting-speed-item.dplayer-setting-speed-current { color: var(--pl-ink-hi) !important; font-weight: 600 !important; }
+        html #dplayer .dplayer-setting-speed-item.dplayer-setting-speed-current .dg-check { visibility: visible; }
+        html #dplayer .dplayer-setting-speed-item.dg-sx .dplayer-label::after { content: '×'; margin-left: 1px; }
+        html #dplayer .dplayer-setting-speed-item .dplayer-label { font-family: var(--pl-font-num); }
+
+        /* ── 开关:三处(DPlayer 自带的洗脑循环 / 我们的 .dg-mob-toggle / 弹幕面板 .dm-toggle)一个样 ── */
+        html #dplayer .dplayer-toggle input + label,
+        html #dplayer .dg-mob-toggle,
+        html #dplayer .dm-toggle {
+            position: relative;
+            display: block;
+            flex: none;
+            width: 34px !important;
+            height: 20px !important;
+            margin-left: auto;
+            border: 0 !important;
+            border-radius: var(--pl-r-sw) !important;
+            background: var(--pl-sw-off) !important;
+            box-shadow: none !important;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: background-color 0.2s ease !important;
+        }
+        html #dplayer .dplayer-toggle input + label::before { display: none !important; }
+        html #dplayer .dplayer-toggle input + label::after,
+        html #dplayer .dg-mob-toggle::after,
+        html #dplayer .dm-toggle .dm-knob {
+            content: '';
+            position: absolute;
+            top: 2px !important;
+            left: 2px !important;
+            width: 16px !important;
+            height: 16px !important;
+            border-radius: var(--pl-r-knob) !important;
+            background: var(--pl-knob) !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+            transform: none;
+            transition: transform 0.2s ease, background-color 0.2s ease !important;
+        }
+        html #dplayer .dplayer-toggle input:checked + label,
+        html #dplayer .dg-mob-toggle.on,
+        html #dplayer .dm-toggle.dm-on { background: var(--pl-accent) !important; }
+        html #dplayer .dplayer-toggle input:checked + label::after,
+        html #dplayer .dg-mob-toggle.on::after,
+        html #dplayer .dm-toggle.dm-on .dm-knob {
+            transform: translateX(14px);
+            background: var(--pl-knob-on) !important;
+        }
+
+        /* ── 右键菜单 ── */
+        html #dplayer .dplayer-menu { padding: 6px !important; width: 190px; }
+        html #dplayer .dplayer-menu .dplayer-menu-item {
+            height: auto !important;
+            border-radius: var(--pl-r-row) !important;
+            background: transparent !important;
+        }
+        html #dplayer .dplayer-menu .dplayer-menu-item a {
+            line-height: 36px !important;
+            padding: 0 10px !important;
+            color: inherit !important;
+            font-size: 13px !important;
+        }
+
+        /* ── 弹幕设置面板 ── */
+        html #dplayer .dm-settings-panel {
+            width: 288px;
+            padding: 14px 16px 12px;
+            bottom: 52px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+        }
+        html #dplayer .dm-set-title {
+            margin: 0 0 4px;
+            color: var(--pl-ink-hi);
+            font-family: var(--pl-font-title);
+            font-size: 15px;
+            font-weight: var(--pl-title-weight);
+            letter-spacing: 0.02em;
+            opacity: 1;
+        }
+        html #dplayer .dm-set-row {
+            margin: 0;
+            min-height: 38px;
+            gap: 12px;
+        }
+        html #dplayer .dm-set-label {
+            width: 60px;
+            color: var(--pl-ink);
+            font-size: 13px;
+            opacity: 1;
+        }
+        html #dplayer .dm-set-val {
+            width: 40px;
+            color: var(--pl-ink-2);
+            font-family: var(--pl-font-num);
+            font-size: 12px;
+            opacity: 1;
+        }
+        /* 分组:开关 | 弹幕时间 | 换一个 | 外观(滑块 + 字体),组之间一条细线 */
+        html #dplayer .dm-off-block,
+        html #dplayer .dm-pick-toggle,
+        html #dplayer .dm-pick-list + .dm-set-row {
+            margin-top: 6px;
+            border-top: 1px solid var(--pl-sep);
+        }
+        html #dplayer .dm-off-block { padding: 10px 0 8px; }
+        html #dplayer .dm-off-head { min-height: 26px; gap: 10px; }
+        html #dplayer .dm-off-val { color: var(--pl-ink-2); font-family: var(--pl-font-num); opacity: 1; }
+        html #dplayer .dm-off-reset {
+            padding: 3px 9px;
+            border-radius: var(--pl-r-chip);
+            background: var(--pl-chip);
+            color: var(--pl-ink);
+            font-size: 12px;
+        }
+        html #dplayer .dm-off-btns {
+            gap: 2px;
+            margin-top: 8px;
+            border-radius: var(--pl-r-chip);
+            overflow: hidden;
+        }
+        html #dplayer .dm-off-btn {
+            min-height: 32px;
+            border-radius: 0;
+            background: var(--pl-chip);
+            color: var(--pl-ink);
+            font-size: 12px;
+            transition: background-color 0.12s ease;
+        }
+        html #dplayer .dm-off-btn:active { background: var(--pl-press); }
+        html #dplayer .dm-off-hint { margin-top: 7px; color: var(--pl-ink-3); font-size: 11px; line-height: 1.5; opacity: 1; }
+        html #dplayer .dm-pick-head { color: var(--pl-ink); font-size: 13px; opacity: 1; }
+        html #dplayer .dm-set-arrow {
+            display: flex;
+            align-items: center;
+            margin-left: auto;
+            color: var(--pl-ink-3);
+            opacity: 1;
+            transition: transform 0.2s ease;
+        }
+        html #dplayer .dm-set-arrow svg.dgi { width: 16px; height: 16px; }
+        html #dplayer .dm-pick-toggle:has(+ .dm-pick-list.open) .dm-set-arrow,
+        html #dplayer .dm-font-toggle:has(+ .dm-font-list.open) .dm-set-arrow { transform: rotate(180deg); }
+        html #dplayer .dm-pick-list,
+        html #dplayer .dm-font-list {
+            margin: 2px 0 8px;
+            padding: 4px;
+            border-radius: var(--pl-r-row);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--pl-sep);
+        }
+        html #dplayer .dm-pick-item,
+        html #dplayer .dm-font-item {
+            position: relative;
+            padding: 8px 30px 8px 10px;
+            border-radius: var(--pl-r-row);
+            color: var(--pl-ink);
+            font-size: 13px;
+        }
+        html #dplayer .dm-pick-meta { color: var(--pl-ink-3); opacity: 1; }
+        html #dplayer .dm-pick-reset { border-top: 0; color: var(--pl-ink-2); }
+        html #dplayer .dm-pick-item.dm-pick-on,
+        html #dplayer .dm-font-item.dm-font-cur { color: var(--pl-ink-hi); font-weight: 600; }
+        html #dplayer .dm-pick-item.dm-pick-on::after,
+        html #dplayer .dm-font-item.dm-font-cur::after {
+            content: '';
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            width: 16px;
+            height: 16px;
+            margin-top: -8px;
+            background: var(--pl-accent);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        @media (hover: hover) {
+            html #dplayer .dm-off-btn:hover,
+            html #dplayer .dm-off-reset:not(.dm-off-na):hover { background: var(--pl-chip-hover); color: var(--pl-ink-hi); }
+            html #dplayer .dm-pick-item:hover,
+            html #dplayer .dm-font-item:hover { background: var(--pl-row-hover); color: var(--pl-ink-hi); }
+        }
+        /* 滑块:细轨 + 主色已走过的那段(--p 由 JS 写)+ 白圆点 */
+        html #dplayer .dm-set-range {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 20px;
+            margin: 0;
+            background: transparent;
+            accent-color: var(--pl-accent);
+        }
+        html #dplayer .dm-set-range::-webkit-slider-runnable-track {
+            height: 4px;
+            border-radius: var(--pl-r-bar);
+            background: linear-gradient(to right, var(--pl-accent) 0, var(--pl-accent) var(--p, 50%), var(--pl-track) var(--p, 50%), var(--pl-track) 100%);
+        }
+        html #dplayer .dm-set-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px;
+            height: 14px;
+            margin-top: -5px;
+            border: 0;
+            border-radius: var(--pl-r-knob);
+            background: var(--pl-knob);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+        }
+        html #dplayer .dm-set-range::-moz-range-track { height: 4px; border-radius: var(--pl-r-bar); background: var(--pl-track); }
+        html #dplayer .dm-set-range::-moz-range-progress { height: 4px; border-radius: var(--pl-r-bar); background: var(--pl-accent); }
+        html #dplayer .dm-set-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: var(--pl-r-knob); background: var(--pl-knob); }
+
+        /* ── 选集面板 ── */
+        html #dplayer .dg-eps-head { border-bottom: 1px solid var(--pl-sep); }
+        html #dplayer .dg-eps-title { color: var(--pl-ink-hi); font-family: var(--pl-font-title); font-weight: var(--pl-title-weight); }
+        html #dplayer .dg-eps-sub { color: var(--pl-ink-2); font-family: var(--pl-font-num); opacity: 1; }
+        html #dplayer .dg-eps-x {
+            border-radius: var(--pl-r-btn);
+            color: var(--pl-ink);
+            opacity: 1;
+            transition: background-color 0.15s ease;
+        }
+        html #dplayer .dg-eps-x svg.dgi { width: 20px; height: 20px; }
+        html #dplayer .dg-eps-item {
+            border-radius: var(--pl-r-chip);
+            background: var(--pl-chip);
+            color: var(--pl-ink);
+            font-family: var(--pl-font-num);
+            transition: background-color 0.12s ease;
+        }
+        @media (hover: hover) {
+            html #dplayer .dg-eps-x:hover { background: var(--pl-hover); color: var(--pl-ink-hi); }
+            html #dplayer .dg-eps-item:hover { background: var(--pl-chip-hover); color: var(--pl-ink-hi); }
+        }
+        html #dplayer .dg-eps-item.on,
+        html #dplayer .dg-eps-item.on:hover { background: var(--pl-accent); color: var(--pl-on-accent); font-weight: 600; }
+
+        /* ── 画面中间的大按钮(暂停时的播放键 / 点一下闪的图标)和锁屏:同一个深色圆 ── */
+        html #dplayer .desktop-play-overlay,
+        html #dplayer .mobile-play-overlay {
+            width: 76px;
+            height: 76px;
+            background: var(--pl-big-bg) !important;
+            border: 1px solid var(--pl-big-line) !important;
+            border-radius: var(--pl-r-big) !important;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            animation: none !important;
+            transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease, background-color 0.15s ease !important;
+        }
+        html #dplayer .mobile-play-overlay { width: 64px; height: 64px; }
+        html #dplayer .desktop-play-overlay::before,
+        html #dplayer .mobile-play-overlay::before { display: none !important; }
+        html #dplayer .desktop-play-overlay i,
+        html #dplayer .mobile-play-overlay i { display: none !important; }
+        html #dplayer .desktop-play-overlay::after,
+        html #dplayer .mobile-play-overlay::after {
+            content: '';
+            width: 34px;
+            height: 34px;
+            margin-left: 4px;
+            background: var(--pl-big-ink);
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.2 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L8.72 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.2 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L8.72 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
+        }
+        html #dplayer .mobile-play-overlay::after { width: 28px; height: 28px; margin-left: 3px; }
+        html #dplayer .desktop-play-overlay.pause-state::after,
+        html #dplayer .mobile-play-overlay.pause-state::after {
+            margin-left: 0;
+            -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='4.5' width='4.2' height='15' rx='1.3'/%3E%3Crect x='13.8' y='4.5' width='4.2' height='15' rx='1.3'/%3E%3C/svg%3E");
+            mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='6' y='4.5' width='4.2' height='15' rx='1.3'/%3E%3Crect x='13.8' y='4.5' width='4.2' height='15' rx='1.3'/%3E%3C/svg%3E");
+        }
+        @media (hover: hover) {
+            html #dplayer .desktop-play-overlay:hover { background: rgba(var(--pl-scrim), 0.62) !important; transform: translate(-50%, -50%) !important; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32) !important; }
+            html[data-style="mono"] #dplayer .desktop-play-overlay:hover { background: #e6e6e6 !important; }
+        }
+        html #dplayer .dplayer-bezel .dplayer-bezel-icon {
+            width: 60px !important;
+            height: 60px !important;
+            margin: -30px 0 0 -30px !important;
+            padding: 0 !important;
+            background: var(--pl-big-bg) !important;
+            border: 1px solid var(--pl-big-line) !important;
+            border-radius: var(--pl-r-big) !important;
+            box-shadow: none !important;
+            transform: none !important;
+        }
+        html #dplayer .dplayer-bezel .dplayer-bezel-icon svg { width: 28px !important; height: 28px !important; filter: none !important; }
+        html #dplayer .dplayer-bezel .dplayer-bezel-icon svg path { fill: var(--pl-big-ink) !important; }
+        html #dplayer .dg-lock-btn {
+            background: var(--pl-big-bg);
+            border: 1px solid var(--pl-big-line);
+            border-radius: var(--pl-r-big);
+            color: var(--pl-big-ink);
+        }
+        html #dplayer .dg-lock-btn svg.dgi { width: 20px; height: 20px; }
+
+        /* ── 画面上的小提示:按钮说明 / 跳过片头 / 倍速 / 双击快进 / 手势 —— 同一种深色小卡片 ── */
+        html #dplayer [data-balloon]::after {
+            padding: 5px 9px !important;
+            background: var(--pl-tip) !important;
+            border: 1px solid var(--pl-panel-line);
+            border-radius: var(--pl-r-row) !important;
+            box-shadow: none;
+            color: var(--pl-ink-hi) !important;
+            font-size: 12px !important;
+            letter-spacing: 0.02em;
+        }
+        html #dplayer [data-balloon]::before { display: none !important; }
+        html #dplayer .intro-skip-btn {
+            gap: 8px;
+            padding: 9px 16px;
+            background: var(--pl-tip);
+            border: 1px solid var(--pl-big-line);
+            border-radius: var(--pl-r-btn);
+            box-shadow: var(--pl-shadow);
+            clip-path: var(--pl-clip);
+            color: var(--pl-ink-hi);
+            font-weight: 600;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        html #dplayer .intro-skip-btn svg.dgi { width: 18px; height: 18px; }
+        @media (hover: hover) {
+            html #dplayer .intro-skip-btn:hover { background: var(--pl-panel); border-color: var(--pl-ink-hi); color: var(--pl-ink-hi); }
+        }
+        html #dplayer .dplayer-speed-indicator,
+        html #dplayer .dplayer-seek-hint,
+        html #dplayer .gesture-indicator {
+            background: var(--pl-tip) !important;
+            border: 1px solid var(--pl-panel-line);
+            border-radius: var(--pl-r-panel) !important;
+            color: var(--pl-ink-hi) !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            font-family: var(--pl-font-num);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ── 手机 / 触屏 ── */
+        @media (pointer: coarse), (max-width: 768px) {
+            html #dplayer .dplayer-bar-wrap .dplayer-bar { height: 4px !important; }
+            html #dplayer .dplayer-bar-wrap .dplayer-thumb { transform: scale(1) !important; }
+            html #dplayer .dplayer-controller .dplayer-icons .dplayer-setting .dplayer-setting-box { width: 268px; }
+            html #dplayer .dplayer-setting-box .dplayer-setting-item { min-height: 44px; }
+            html #dplayer .dm-off-btn { min-height: 38px; }
+            html #dplayer .dm-pick-item, html #dplayer .dm-font-item { padding-top: 10px; padding-bottom: 10px; }
+            html #dplayer .dg-eps-panel { border-radius: 0 !important; border-width: 0 0 0 1px !important; clip-path: none; }
+            html #dplayer .dplayer-setting-box .dg-mob-row[data-dg="lineinfo"] { padding-top: 9px !important; padding-bottom: 9px !important; }
+            html #dplayer .dplayer-setting-box .dg-mob-row[data-dg="lineinfo"] .dg-ri { display: inline-block; vertical-align: -3px; margin-right: 12px; }
+            /* 第二行和上面「线路信息」四个字对齐(图标 18 + 间距 12) */
+            html #dplayer .dplayer-setting-box .dg-mob-row[data-dg="lineinfo"] .dg-line-info-val { padding: 4px 0 0 30px; font-size: 12px; color: var(--pl-ink-2); opacity: 1; }
+            /* 按钮点按区还是 52px 宽,按下 / 面板开着的底色只画中间一块(原来整格方块顶到视频底边,很突兀) */
+            html #dplayer .dplayer-controller .dplayer-icons .dplayer-icon {
+                box-sizing: border-box !important;
+                padding: 4px 6px !important;
+                background-clip: content-box !important;
+                border-radius: calc(var(--pl-r-btn) + 5px) !important;
+            }
+        }
+        /* 菜单 / 面板开着时,画面中间的大按钮先藏起来:它在控制栏上面一层,手机上会压住齿轮菜单 */
+        html #dplayer:has(.dplayer-setting-box-open) .mobile-play-overlay,
+        html #dplayer:has(.dplayer-setting-box-open) .desktop-play-overlay,
+        html #dplayer:has(.dm-settings-panel[style*="block"]) .mobile-play-overlay,
+        html #dplayer:has(.dm-settings-panel[style*="block"]) .desktop-play-overlay,
+        html #dplayer.dg-eps-open .mobile-play-overlay,
+        html #dplayer.dg-eps-open .desktop-play-overlay,
+        /* 详情页右上角的关闭键也让开:手机竖屏它正好压在齿轮菜单第一行右边,一误点整页就关了 */
+        html .detail-overlay:has(#dplayer .dplayer-setting-box-open) > .close-btn,
+        html .detail-overlay:has(#dplayer .dm-settings-panel[style*="block"]) > .close-btn,
+        html .detail-overlay:has(#dplayer.dg-eps-open) > .close-btn {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        /* ═══════════ </dg-player-skin-css> ═══════════ */
     </style>
 </head>
 
@@ -9663,6 +10914,16 @@
                         </div>
                     </div>
 
+                    <!-- 🔘 按钮大小:全站按钮(含播放器控制栏)等比放大缩小,跨设备同步;样式见 CSS「🔘 按钮大小」 -->
+                    <div class="set-block">
+                        <div class="set-title">按钮大小</div>
+                        <div class="set-desc" style="margin-bottom: 10px;">放大全站的按钮，手机上更好点，跨设备同步</div>
+                        <div class="scale-seg" role="radiogroup" aria-label="按钮大小">
+                            <button v-for="lv in btnSizeLevels" :key="lv.v" type="button" role="radio" :aria-checked="btnSize === lv.v ? 'true' : 'false'"
+                                :class="{ active: btnSize === lv.v }" @click="setBtnSize(lv.v)">{{ lv.label }}</button>
+                        </div>
+                    </div>
+
                     <!-- 求片入口（站长配了 ADMIN_TOKEN 才显示）-->
                     <button v-if="requestsEnabled" type="button" class="set-row is-link"
                         @click="showSettingsModal = false; openRequestModal('')">
@@ -9957,7 +11218,9 @@
                 </div>
             </teleport>
 
-            <div class="player-layout" v-if="currentGroup">
+            <!-- 🎬 默认风格的播放页(html[data-style="default"],见「🎬 播放页 · 默认风格」样式):视频在最上面,电脑上多集的剧右边一栏放选集(dg-pl2),
+                 线路 / 简介 / 推荐 / 评论都在视频下面;其他四个风格不认这两个类,样子不变 -->
+            <div class="player-layout" v-if="currentGroup" :class="{ 'dg-vod': !currentGroup._isLive, 'dg-pl2': !currentGroup._isLive && (episodeList || []).length > 1, 'dg-eps-below': epsBelow }">
 
                 <!-- 1. 顶部：标题栏 + 投屏 -->
                 <div class="video-header">
@@ -9999,7 +11262,7 @@
                         <button class="btn-cast" tabindex="2" @click="openSharePanel" aria-label="分享">
                             <i class="fas fa-share-alt"></i> 分享
                         </button>
-                        <button class="btn-cast" tabindex="2" @click="castVideo">
+                        <button class="btn-cast" tabindex="2" @click="castVideo" aria-label="一键投屏">
                             <i class="fas fa-tv"></i> 一键投屏
                         </button>
                     </div>
@@ -10053,7 +11316,7 @@
                 <!-- 3. 底部：控制面板(直播模式隐藏，改用下方直播面板) -->
                 <div class="controls-area" v-if="!(currentGroup && currentGroup._isLive)">
                     <!-- 剧集简介 -->
-                    <div class="mb-4" v-if="currentSource">
+                    <div class="mb-4" data-sec="intro" v-if="currentSource">
                         <div class="panel-title">剧情简介</div>
                         <p
                             style="color: var(--text-7); font-size: 13px; line-height: 1.7; max-height: 80px; overflow-y: auto; margin: 0;">
@@ -10063,14 +11326,14 @@
                     </div>
 
                     <!-- 线路选择 -->
-                    <div class="mb-4">
+                    <div class="mb-4" data-sec="lines">
                         <div class="panel-title" style="display: flex; align-items: center;">
                             切换线路
                             <span v-if="isTestingSources || autoPicking"
                                 style="font-size: 12px; color: var(--text-8); font-weight: normal; margin-left: auto;">
                                 <i class="fas fa-spinner fa-spin"></i> {{ fastestPicking ? '正在找最快的线路...' : '正在测速...' }}
                             </span>
-                            <span v-else-if="!previewLocked" @click="refreshSources"
+                            <span v-else-if="!previewLocked" class="dg-pt-btn" @click="refreshSources"
                                 style="margin-left: auto; font-size: 12px; color: var(--text-8); cursor: pointer; padding: 2px 8px; border-radius: calc(4px * var(--radius-k)); border: 1px solid var(--line-3); transition: all 0.2s;"
                                 :style="{ opacity: refreshingSources ? 0.5 : 1, pointerEvents: refreshingSources ? 'none' : 'auto' }"
                                 @mouseenter="$event.target.style.color='var(--text-1)'; $event.target.style.borderColor='var(--line-6)'"
@@ -10080,7 +11343,7 @@
                                 {{ refreshingSources ? '刷新中...' : '刷新线路' }}
                             </span>
                             <!-- 🚀 自动选最快线路(默认关,登录了随账号记住):开着时起播前先测几条线路的视频速度,挑最快的再播,起播会慢几秒 -->
-                            <span v-if="!previewLocked" @click="toggleAutoFastest" role="switch" :aria-checked="autoFastOn() ? 'true' : 'false'"
+                            <span v-if="!previewLocked" class="dg-pt-btn" @click="toggleAutoFastest" role="switch" :aria-checked="autoFastOn() ? 'true' : 'false'"
                                 :title="(trial && trial.on) ? '会员功能：登录后打开剧时自动测各线路的视频速度，挑最快的播' : (autoFastest ? '已开：打开剧时先测几条线路的视频速度，挑最快的再播。点一下关掉' : '打开后：打开剧时先测几条线路的视频速度，挑最快的再播。登录了会随账号记住')"
                                 style="margin-left: 6px; font-size: 12px; font-weight: normal; cursor: pointer; padding: 2px 8px; border-radius: calc(4px * var(--radius-k)); border: 1px solid var(--line-3); transition: all 0.2s;"
                                 :style="{ color: autoFastOn() ? 'var(--success)' : 'var(--text-8)', borderColor: autoFastOn() ? 'var(--success)' : 'var(--line-3)' }">
@@ -10133,16 +11396,21 @@
                         </div>
                     </div>
 
-                    <!-- 选集列表 (全宽网格) -->
-                    <div>
+                    <!-- 选集列表 (全宽网格);data-sec 不能换成 class:杂志风的小节编号认 .controls-area > div:not([class]) -->
+                    <div data-sec="eps">
                         <div class="panel-title" style="display: flex; align-items: center;">
                             选集播放
+                            <!-- 💻 电脑宽屏:选集放右边一栏还是放到视频下面(其他风格 / 手机上不显示,见 .dg-eps-dock) -->
+                            <button v-if="epsBelow" type="button" class="dg-eps-dock" @click="toggleEpsDock" title="选集挪回视频右边"><i class="fas fa-arrow-right" aria-hidden="true"></i>放到右边</button>
+                            <!-- 📱 默认风格手机上选集是一行横滑,点这里展开成整张网格(其他风格 / 电脑上不显示) -->
+                            <span v-if="!previewLocked && episodeList.length > 6" class="dg-ep-all" role="button" tabindex="0"
+                                @click="epAllOpen = !epAllOpen" @keydown.enter="epAllOpen = !epAllOpen">{{ epAllOpen ? '收起' : '全部 ' + episodeList.length + ' 集' }}</span>
                             <span v-if="!previewLocked && !trial.on" @click="toggleOfflinePanel" class="offline-entry-btn"
                                 :class="{ active: showOfflinePanel }" style="margin-left: auto;">
                                 <i class="fas fa-download" style="margin-right: 4px;"></i>
                                 离线缓存<span v-if="offlineList.length"> ({{ offlineList.length }})</span>
                             </span>
-                            <span v-if="!previewLocked" @click="refreshEpisodes"
+                            <span v-if="!previewLocked" class="dg-pt-btn" @click="refreshEpisodes"
                                 style="margin-left: 10px; font-size: 12px; color: var(--text-8); cursor: pointer; padding: 2px 8px; border-radius: calc(4px * var(--radius-k)); border: 1px solid var(--line-3); transition: all 0.2s;"
                                 :style="{ opacity: refreshingEpisodes ? 0.5 : 1, pointerEvents: refreshingEpisodes ? 'none' : 'auto', marginLeft: trial.on ? 'auto' : null }"
                                 @mouseenter="$event.target.style.color='var(--text-1)'; $event.target.style.borderColor='var(--line-6)'"
@@ -10228,13 +11496,17 @@
                                 加载中...</div>
                             <!-- 集名普遍很长(综艺"第20260703期上纯享版"这类)时给 ep-grid-long:加宽格子+允许折两行 -->
                             <div v-else class="ep-grid"
-                                :class="{ 'ep-grid-long': episodeList.some(e => String(e.name || '').length > 7) }">
-                                <div v-for="ep in episodeList" class="ep-btn" :class="{ active: currentUrl === ep.url }"
+                                :class="{ 'ep-grid-long': episodeList.some(e => String(e.name || '').length > 7), 'dg-ep-open': epAllOpen }">
+                                <!-- 默认风格只显示集号(.ep-num:「第05集」→ 5);认不出集号的(综艺期名、正片)照旧显示 .ep-name。其他风格 .ep-num 一直藏着 -->
+                                <div v-for="ep in episodeList" class="ep-btn" :class="{ active: currentUrl === ep.url, 'has-num': !!epShortLabel(ep.name) }"
                                     :title="ep.name" @click="playEp(ep.url)">
                                     <span class="ep-name">{{ ep.name }}</span>
+                                    <span v-if="epShortLabel(ep.name)" class="ep-num">{{ epShortLabel(ep.name) }}</span>
                                 </div>
                             </div>
                         </template>
+                        <!-- 💻 电脑右栏的底边:「放到视频下面」(只在右栏时显示,见 .dg-eps-dock-foot;放到下面以后标题旁写「放到右边」) -->
+                        <button type="button" class="dg-eps-dock-foot" @click="toggleEpsDock" title="选集挪到视频下面"><i class="fas fa-arrow-down" aria-hidden="true"></i> 放到视频下面</button>
                     </div>
 
                     <!-- 🎯 相关推荐(服务器 /api/related):类似的片,点了直接开播。预览框架 / 分享试看 / 离线缓存 / 深链还没落地时不显示 -->
@@ -12793,6 +14065,32 @@
         fetchClientPublicIP();
 
         let dp = null;
+        // 🎨 画质增强(齿轮菜单开关,照懂片帝:只是 CSS 滤镜,不锐化不超分,弹幕层不受影响;画中画 / iOS 系统全屏里不生效)。
+        //    全屏亮度手势也写 <video> 的 style.filter → 两边都走 apply 拼起来,谁改都不冲掉对方;别处写的 filter 原样留着,关掉还原。
+        //    滤镜挂在 <video> 元素上:new DPlayer 后、switchVideo 后、loadedmetadata 时都重新套(元素换了就会丢)。
+        const videoFx = {
+            KEY: 'donggua_video_enhance',
+            ENH: 'contrast(1.06) saturate(1.08) brightness(1.02)',
+            on() { try { return localStorage.getItem(this.KEY) === '1'; } catch (e) { return false; } },
+            set(on) {
+                try { if (on) localStorage.setItem(this.KEY, '1'); else localStorage.removeItem(this.KEY); } catch (e) { }
+                this.apply();
+            },
+            apply(v) {
+                try {
+                    v = v || (dp && dp.video);
+                    if (!v || !v.style) return;
+                    const b = +window._videoBrightness || 1;
+                    const mine = [Math.abs(b - 1) > 0.001 ? 'brightness(' + b.toFixed(2) + ')' : '', this.on() ? this.ENH : ''].filter(Boolean).join(' ');
+                    // 现值还是上次我们写的 → 底子用上次记下的;被别处改过 → 现值就是新底子(浏览器会改写数字格式,所以比整串不拆)
+                    const cur = v.style.filter || '';
+                    let base = (v._dgFx && cur === v._dgFx.out) ? v._dgFx.base : cur;
+                    if (base === 'none') base = '';
+                    v.style.filter = [base, mine].filter(Boolean).join(' ');
+                    v._dgFx = { base, out: v.style.filter };
+                } catch (e) { }
+            }
+        };
         // 🗨️ 弹幕读写后端(替换 DPlayer 自带的 axios 版,请求/响应格式完全一致),多一道"这份弹幕还要不要"的闸:
         //    播放器全站复用一个实例,弹幕请求是异步的(第三方匹配常要好几秒)——上一部剧/上一集的请求晚到时,
         //    DPlayer 会照单写进当前弹幕列表。want = 当前播放要的弹幕 id(直播/未开弹幕 = null);
@@ -12807,6 +14105,34 @@
                 dp.notice(why === 'fail' ? '弹幕源暂时没响应，稍后重开本集再试' : why === 'busy' ? '弹幕服务繁忙，稍后重开本集再试' : '本集暂无弹幕', 3000);
             } catch (e) { }
         };
+        // 🔁 「弹幕不对?换一个」:用户给某部剧挑过的弹幕候选(服务器 danmakuCandList 的编号),按剧记在本机,这部剧之后各集都用它
+        //    (弹幕 id 末尾加 |c:编号,见 _buildDanmakuOption)。键 = 剧名|类型(弹幕提示里的 k:);记下当时的年份,
+        //    换线路后年份差 1 年以内照用(各站年份常差一年),差得更多当别的版本(同名翻拍)不用。最多记 300 部,先丢最久没动的。
+        //    scripts/danmaku-pick-test.mjs 按 <dg-dm-pick-core> 这对标记抽出来跑
+        // <dg-dm-pick-core>
+        const dmPick = {
+            K: 'donggua_dm_pick', MAX: 300,
+            read() {
+                try { const o = JSON.parse(localStorage.getItem(dmPick.K) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; }
+            },
+            get(key, year) {
+                if (!key) return null;
+                const o = dmPick.read();
+                const r = Object.prototype.hasOwnProperty.call(o, key) ? o[key] : null;
+                if (!r || typeof r.c !== 'string' || !/^[a-z0-9]{4,12}$/.test(r.c)) return null;
+                if (r.y && year && Math.abs(Number(r.y) - Number(year)) > 1) return null;
+                return r;
+            },
+            set(key, rec) {
+                if (!key) return;
+                const o = dmPick.read();
+                if (rec) o[key] = Object.assign({}, rec, { t: Date.now() }); else delete o[key];
+                const ks = Object.keys(o);
+                if (ks.length > dmPick.MAX) ks.sort((a, b) => ((o[a] && o[a].t) || 0) - ((o[b] && o[b].t) || 0)).slice(0, ks.length - dmPick.MAX).forEach(k => { delete o[k]; });
+                try { localStorage.setItem(dmPick.K, JSON.stringify(o)); } catch (e) { }
+            }
+        };
+        // </dg-dm-pick-core>
         const _dmBackend = {
             want: null,
             seq: 0,       // 每次 read 递增,只有最新的那次可以在等时长
@@ -13325,6 +14651,7 @@
                 const c = document.getElementById('dplayer');
                 if (!c) return;
                 c.querySelectorAll('.dm-off-block, .dg-mob-row[data-dg="dmoffset"]').forEach(el => el.classList.toggle('dg-dmoff-off', !view.visible));
+                c.querySelectorAll('.dm-pick-toggle, .dm-pick-list').forEach(el => el.classList.toggle('dg-dmoff-off', !view.visible));   // 🔁 弹幕不对?换一个:直播没有可换的
                 c.querySelectorAll('.dm-off-val').forEach(el => { el.textContent = view.text; });
                 c.querySelectorAll('.dg-dmoff-val').forEach(el => { el.textContent = view.text.replace('弹幕', ''); });   // 齿轮菜单只有 150px 宽,行名已经写了"弹幕时间"
                 const r = c.querySelector('.dm-off-reset');
@@ -14454,6 +15781,552 @@
             return { EHZ, SIL, HIT_CONF, MARK_V, BUMP_V, BUMP_HEAD, BUMP_MIN, ENV_DV, MAX_OP, MISS_TTL, LEARN_BLOCK, OUTRO_AUTO, VAR_WORDS, pearson, coverage, levelWalk, locate, bumpLocate, bumpLearn, tailCut, silenceExt, introNeed, learnMissCount, parseEpName, epInfos, epInfoOf, pickPair, opAuto, bumpAuto, bumpShow, outroAuto, curOf, newPid, epScheme, pairWitness };
         })();
         // </dg-intro-core>
+        // 🎛️ 播放器小功能里的纯函数(scripts/player-ctl-test.mjs 拿出来跑):编码名、码率 / 速度怎么写、线路信息一行字、按分片估码率、进度条标记的位置
+        // <dg-player-ctl-core>
+        // hls.js 给的编码串(CODECS / videoCodec / 解封装出来的 'avc1.64001f,mp4a.40.2')→ 'H.264' 这类名字;认不出 ''
+        const dgCodecName = (s) => {
+            for (let p of String(s || '').toLowerCase().split(',')) {
+                p = p.trim();
+                if (p.indexOf('avc1') === 0 || p.indexOf('avc3') === 0) return 'H.264';
+                if (p.indexOf('hvc1') === 0 || p.indexOf('hev1') === 0) return 'H.265';
+                if (p.indexOf('av01') === 0) return 'AV1';
+                if (p.indexOf('vp09') === 0 || p.indexOf('vp9') === 0) return 'VP9';
+                if (p.indexOf('vp8') === 0) return 'VP8';
+            }
+            return '';
+        };
+        // 码率(bit/s)→ '4.1 Mbps' / '850 Kbps';下载速度(KB/s,和线路面板上的视频速度同一个单位)→ '3.2 M/s' / '640 K/s';不知道 ''
+        const dgFmtBitrate = (bps) => !(bps > 0) ? '' : bps >= 1e6 ? (bps / 1e6).toFixed(bps >= 1e7 ? 0 : 1) + ' Mbps' : Math.max(1, Math.round(bps / 1000)) + ' Kbps';
+        const dgFmtSpeed = (k) => !(typeof k === 'number' && k > 0) ? '' : k >= 1024 ? (k / 1024).toFixed(k >= 10240 ? 0 : 1) + ' M/s' : Math.round(k) + ' K/s';
+        const DG_RES_LABEL = { '4k': '4K', '2k': '2K', '1080p': '1080P', '720p': '720P', sd: '标清' };   // _resTagOf 的档 → 角标同样的写法(srcResLabel)
+        // 一行线路信息「1080P · H.264 · 4.1 Mbps · 3.2 M/s」:不知道的那项不写,全不知道 ''
+        const dgLineInfoText = (o) => [o && o.res, dgCodecName(o && o.codec), dgFmtBitrate(o && o.bps), dgFmtSpeed(o && o.kBps)].filter(Boolean).join(' · ');
+        // 清单没写码率时按拉到的分片估:字节 × 8 ÷ 时长(多码率只算正在播那一档的片,level 传 null = 不分档);凑够 6 秒才说,0 = 不知道
+        const dgFragBitrate = (list, level) => {
+            let b = 0, d = 0;
+            for (const f of list || []) if (f && (level == null || f.l === level)) { b += f.b; d += f.d; }
+            return d >= 6 ? b * 8 / d : 0;
+        };
+        // 进度条上的标记只画【已确认】的:片头结束 oe 过自动跳过同一道闸(core.opAuto:新算法 mv:2、不是待确认 / 墓碑,或本机刚确认的),
+        //   片尾开始 ed 要新算法的值(emv:2)。旧算法、边看边学引擎学到的值只亮按钮,不上进度条。
+        //   标记在原时间轴(剪插播前)上;toList 换成进度条显示的清单时间,total = 进度条代表的总长。返回 [{ f: 0~1 的位置, label, kind }]
+        const dgBarMarkList = (cur, core, toList, total) => {
+            const out = [];
+            if (!cur || !core || !(total > 0)) return out;
+            const add = (t, label, kind) => {
+                const f = toList(t) / total;
+                if (Number.isFinite(f) && f > 0 && f < 1) out.push({ f, label, kind });
+            };
+            if (cur.oe > cur.os && core.opAuto(cur)) add(cur.oe, '片头结束', 'op');
+            if (cur.ed > 0 && cur.emv === core.MARK_V) add(cur.ed, '片尾开始', 'ed');
+            return out;
+        };
+        // </dg-player-ctl-core>
+        // 🎛️ 播放器里的四样小东西,都挂在 #dplayer 里面(浏览器全屏 / 网页全屏都看得见);画在画面上的一律白字深底,五个主题共用、不跟主题变色:
+        //   ① 进度条上「片头结束 / 片尾开始」两根小竖线:只画已确认的标记(dgBarMarkList);位置按进度条显示的清单时间(<dg-dp-clock-ui>),剪过插播的先换成剪后时间
+        //   ② 选集:控制栏「选集」按钮(电脑;手机在齿轮菜单第一行,横屏全屏时控制栏也有)→ #dplayer 里的选集面板;点集走 playEp(和页面上点选集同一条路),
+        //      点面板外 / Esc / 选完就收起
+        //   ③ 锁屏(只有触屏、只在全屏):左边中间一个锁。锁上后控制栏全藏,点按 / 双击快进 / 滑动调亮度音量全都不理,只有点锁能解开;
+        //      锁 3 秒后自己隐去,点一下画面再出来;退出全屏自动解锁
+        //   ④ 线路信息「1080P · H.264 · 4.1 Mbps · 3.2 M/s」:分辨率和线路角标同一个值(srcResLabel),编码 / 码率读 hls.js 正在播的档,清单没写就按拉到的分片估;
+        //      速度用这条线路的视频测速(没登录不显示,和线路面板一样),没测过用 hls.js 的带宽估计。电脑在控制栏右边(播放器 ≥900px 宽才显示),手机在齿轮菜单最后一行。
+        //      原生 HLS(iOS Safari,没有 hls.js)只写知道的
+        //   新建播放器后 install 一次(DPlayer 重建会清空里面的 DOM);#dplayer 容器上的监听只挂一次(容器跨播放器复用,_dpRebuildFresh 才换新容器)。
+        //   每个新 hls 实例(换线 / 换集 _dpSwitchHls 都会新建)在 _attachHlsErrorHook 里 hookHls
+        // <dg-player-skin> 播放器统一图标(样式见 <dg-player-skin-css>)
+        //   原来控制栏里 DPlayer 自带 SVG / Font Awesome / 文字「选集」三套混着用,悬停也各变各的 → 全换成同一套 24 格线性图标
+        //   (播放 / 暂停 / 下一集实心),齿轮菜单每行前面一个小图标、右边「当前值 ›」或开关。
+        //   DPlayer 切播放 / 音量时会重写按钮 innerHTML,用 MutationObserver 换回来;后挂进齿轮菜单的行(广告过滤)也跟着补图标。
+        const dgPlayerSkin = (() => {
+            const SPK = '<path d="M11 4.8 6.7 8.4H4a1 1 0 0 0-1 1v5.2a1 1 0 0 0 1 1h2.7l4.3 3.6z"/>';
+            const BUBBLE = '<path d="M20.5 14.5a2 2 0 0 1-2 2H8l-4.5 3.8V5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/>';
+            const FRAME = '<rect x="2.5" y="4.5" width="19" height="15" rx="2"/>';
+            const LOCKBODY = '<rect x="4.5" y="10.5" width="15" height="10" rx="2"/>';
+            const P = {
+                play: '<path class="f" d="M7.2 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L8.72 3.75a1 1 0 0 0-1.52.85z"/>',
+                pause: '<rect class="f" x="6" y="4.5" width="4.2" height="15" rx="1.3"/><rect class="f" x="13.8" y="4.5" width="4.2" height="15" rx="1.3"/>',
+                next: '<path class="f" d="M5 5.3v13.4a1 1 0 0 0 1.56.83l9.7-6.7a1 1 0 0 0 0-1.66l-9.7-6.7A1 1 0 0 0 5 5.3z"/><rect class="f" x="17.2" y="4.5" width="2.6" height="15" rx="1.1"/>',
+                skip: '<path class="f" d="M2.5 6.5v11a.8.8 0 0 0 1.25.66l7.75-5.13v4.47a.8.8 0 0 0 1.25.66l8.3-5.5a.8.8 0 0 0 0-1.32l-8.3-5.5a.8.8 0 0 0-1.25.66v4.47L3.75 5.84a.8.8 0 0 0-1.25.66z"/>',
+                volHigh: SPK + '<path d="M15.4 8.8a4.4 4.4 0 0 1 0 6.4"/><path d="M18.3 6a8.3 8.3 0 0 1 0 12"/>',
+                volLow: SPK + '<path d="M15.4 8.8a4.4 4.4 0 0 1 0 6.4"/>',
+                volOff: SPK + '<path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+                eps: '<path d="M3.5 6h15M3.5 11.5h8.5M3.5 17h8.5"/><path d="M15.5 13.2v6.6l5.2-3.3z"/>',
+                cast: '<path d="M6 17.5H4.5a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H18"/><path d="M12 14.5l4.5 6h-9z"/>',
+                comment: BUBBLE + '<path d="M8 8.5h8M8 12h5"/>',
+                send: '<path d="M21 3 10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/>',
+                dmset: '<path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>',
+                type: '<path d="M4.5 7.5V5h15v2.5M12 5v14M9 19h6"/>',
+                camera: '<path d="M3 8.5a2 2 0 0 1 2-2h2.3l1.6-2.2h6.2l1.6 2.2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/>',
+                gear: '<path d="M10.02 5.08L10.33 2.55L13.67 2.55L13.98 5.08L15.49 5.7L17.51 4.14L19.86 6.49L18.3 8.51L18.92 10.02L21.45 10.33L21.45 13.67L18.92 13.98L18.3 15.49L19.86 17.51L17.51 19.86L15.49 18.3L13.98 18.92L13.67 21.45L10.33 21.45L10.02 18.92L8.51 18.3L6.49 19.86L4.14 17.51L5.7 15.49L5.08 13.98L2.55 13.67L2.55 10.33L5.08 10.02L5.7 8.51L4.14 6.49L6.49 4.14L8.51 5.7Z"/><circle cx="12" cy="12" r="3"/>',
+                pip: FRAME + '<rect class="f" x="12" y="11.5" width="7" height="5.5" rx="1"/>',
+                webfull: FRAME + '<path d="M7 11V8.5h2.5M17 13v2.5h-2.5"/>',
+                full: '<path d="M3.5 8.5v-3a2 2 0 0 1 2-2h3M15.5 3.5h3a2 2 0 0 1 2 2v3M20.5 15.5v3a2 2 0 0 1-2 2h-3M8.5 20.5h-3a2 2 0 0 1-2-2v-3"/>',
+                chevR: '<path d="M9.5 6l6 6-6 6"/>',
+                chevD: '<path d="M6 9.5l6 6 6-6"/>',
+                check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+                x: '<path d="M6 6l12 12M18 6 6 18"/>',
+                lock: LOCKBODY + '<path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/>',
+                unlock: LOCKBODY + '<path d="M8 10.5v-3a4 4 0 0 1 7.7-1.5"/>',
+                speed: '<path d="M4.2 18a9 9 0 1 1 15.6 0"/><path d="M12 14l4.5-4.5"/><circle class="f" cx="12" cy="14" r="1.4"/>',
+                loop: '<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
+                sparkle: '<path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 15v5M16 17.5h5"/>',
+                shield: '<path d="M12 21s7.5-3.4 7.5-9.2V5.6L12 3 4.5 5.6v6.2C4.5 17.6 12 21 12 21z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+                clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+                info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle class="f" cx="12" cy="7.9" r="1.1"/>',
+            };
+            const svg = (n, cls) => '<svg class="dgi' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-dgi="' + n + '">' + (P[n] || '') + '</svg>';
+            // 只在图标不对时才改(DPlayer 改回自己的图标 / 状态变了),避免观察器自己触发自己
+            const setIcon = (el, n) => {
+                if (!el) return;
+                const s = el.firstElementChild;
+                if (el.childElementCount === 1 && s && s.getAttribute('data-dgi') === n) return;
+                el.innerHTML = svg(n);
+            };
+            // 控制栏按钮:[装图标的元素, 图标名];播放键 / 音量另算(跟着状态变)
+            const BAR = [
+                ['.dplayer-setting-icon .dplayer-icon-content', 'gear'],
+                ['.dplayer-full-in-icon .dplayer-icon-content', 'webfull'],
+                ['.dplayer-full-icon .dplayer-icon-content', 'full'],
+                ['.dplayer-comment-icon .dplayer-icon-content', 'comment'],
+                ['.dplayer-airplay-icon .dplayer-icon-content', 'cast'],
+                ['.dplayer-camera-icon .dplayer-icon-content', 'camera'],
+                ['.dplayer-comment-setting-icon .dplayer-icon-content', 'type'],
+                ['.dplayer-send-icon .dplayer-icon-content', 'send'],
+                ['.dplayer-next-icon .dplayer-icon-content', 'next'],
+                ['.dplayer-dmset-icon .dplayer-icon-content', 'dmset'],
+                ['.dplayer-frame-icon .dplayer-icon-content', 'camera'],
+                ['.dplayer-pip-icon .dplayer-icon-content', 'pip'],
+                ['.dg-eps-icon .dplayer-icon-content', 'eps'],
+            ];
+            // 齿轮菜单每行前面的小图标
+            const ROW = [
+                ['.dplayer-setting-speed', 'speed'], ['.dplayer-setting-loop', 'loop'], ['[data-dg="enhance"]', 'sparkle'], ['#ad-filter-toggle', 'shield'],
+                ['[data-dg="eps"]', 'eps'], ['[data-dg="dmshow"]', 'comment'], ['[data-dg="dmsend"]', 'send'], ['[data-dg="dmstyle"]', 'dmset'],
+                ['[data-dg="dmoffset"]', 'clock'], ['[data-dg="dmlogin"]', 'lock'], ['[data-dg="pip"]', 'pip'], ['[data-dg="webfull"]', 'webfull'],
+                ['[data-dg="frame"]', 'camera'], ['[data-dg="lineinfo"]', 'info'],
+            ];
+            const rateTxt = r => (!r || Math.abs(r - 1) < 0.001) ? '正常' : (Math.round(r * 100) / 100) + '×';
+            const syncPlay = (c, dp) => { const v = dp && dp.video; if (v) setIcon(c.querySelector('.dplayer-play-icon'), v.paused ? 'play' : 'pause'); };
+            const syncVol = (c, dp) => {
+                const v = dp && dp.video; if (!v) return;
+                setIcon(c.querySelector('.dplayer-volume-icon .dplayer-icon-content'), (v.muted || v.volume <= 0) ? 'volOff' : v.volume >= 0.5 ? 'volHigh' : 'volLow');
+            };
+            const syncRate = (c, dp) => {
+                const rv = c.querySelector('.dplayer-setting-speed .dg-rv');
+                if (rv && dp && dp.video) rv.textContent = rateTxt(dp.video.playbackRate);
+            };
+            function skinBar(c, dp) {
+                BAR.forEach(([sel, n]) => c.querySelectorAll(sel).forEach(el => setIcon(el, n)));
+                syncPlay(c, dp);
+                syncVol(c, dp);
+            }
+            function decorateMenu(c, dp) {
+                const box = c.querySelector('.dplayer-setting-box');
+                if (!box) return;
+                ROW.forEach(([sel, n]) => box.querySelectorAll(sel).forEach(row => {
+                    if (row.classList.contains('dplayer-setting-item') && !row.querySelector(':scope > .dg-ri')) row.insertAdjacentHTML('afterbegin', svg(n, 'dg-ri'));
+                }));
+                // 「›」文字 → 小箭头(弹幕时间那行的当前值 .dg-dmoff-val 留着)
+                box.querySelectorAll('.dg-mob-arrow').forEach(a => {
+                    if (a.querySelector('.dg-chev')) return;
+                    Array.from(a.childNodes).forEach(nd => {
+                        if (nd.nodeType === 3 && nd.nodeValue.indexOf('›') >= 0) {
+                            nd.nodeValue = nd.nodeValue.replace('›', '').trim();
+                            if (!nd.nodeValue) a.removeChild(nd);
+                        }
+                    });
+                    a.insertAdjacentHTML('beforeend', svg('chevR', 'dg-chev'));
+                });
+                // 速度:右边写当前倍速;子菜单当前那档前面打勾,数字后面带 ×
+                const sp = box.querySelector('.dplayer-setting-speed .dplayer-toggle');
+                if (sp && !sp.querySelector('.dg-rv')) sp.innerHTML = '<span class="dg-rv"></span>' + svg('chevR', 'dg-chev');
+                syncRate(c, dp);
+                box.querySelectorAll('.dplayer-setting-speed-item').forEach(it => {
+                    if (!it.querySelector(':scope > .dg-check')) it.insertAdjacentHTML('afterbegin', svg('check', 'dg-check'));
+                    const lb = it.querySelector('.dplayer-label');
+                    it.classList.toggle('dg-sx', !!(lb && /^\d+(\.\d+)?$/.test(lb.textContent.trim())));
+                });
+            }
+            // 弹幕设置滑块:主色走过的那段宽度写进 --p
+            function decorateDm(c) {
+                const panel = c.querySelector('.dm-settings-panel');
+                if (!panel) return;
+                panel.querySelectorAll('.dm-set-range').forEach(r => {
+                    const set = () => {
+                        const lo = +r.min || 0, hi = +r.max || 100;
+                        r.style.setProperty('--p', Math.max(0, Math.min(100, (+r.value - lo) / ((hi - lo) || 1) * 100)).toFixed(1) + '%');
+                    };
+                    set();
+                    if (!r._dgSkin) { r._dgSkin = 1; r.addEventListener('input', set); }
+                });
+            }
+            const watch = (el, fn) => {
+                if (!el || el._dgSkinMo) return;
+                try { const mo = new MutationObserver(fn); mo.observe(el, { childList: true }); el._dgSkinMo = mo; } catch (e) { }
+            };
+            function install(dp, c) {
+                if (!dp || !c) return;
+                skinBar(c, dp);
+                decorateMenu(c, dp);
+                decorateDm(c);
+                watch(c.querySelector('.dplayer-play-icon'), () => syncPlay(c, dp));
+                watch(c.querySelector('.dplayer-volume-icon .dplayer-icon-content'), () => syncVol(c, dp));
+                watch(c.querySelector('.dplayer-icons-right'), () => skinBar(c, dp));
+                watch(c.querySelector('.dplayer-setting-origin-panel'), () => decorateMenu(c, dp));
+                try {
+                    dp.on('play', () => syncPlay(c, dp));
+                    dp.on('pause', () => syncPlay(c, dp));
+                    dp.on('volumechange', () => syncVol(c, dp));
+                    dp.on('ratechange', () => syncRate(c, dp));
+                } catch (e) { }
+                const dmBtn = c.querySelector('.dplayer-dmset-icon');
+                if (dmBtn && !dmBtn._dgSkin) { dmBtn._dgSkin = 1; dmBtn.addEventListener('click', () => setTimeout(() => decorateDm(c), 0)); }
+            }
+            return { svg, install };
+        })();
+        // </dg-player-skin>
+
+        // <dg-player-ctl>
+        const dgPlayerCtl = (() => {
+            const WIDE = 900, PEEK_MS = 3000;
+            const mq = (q) => { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } };
+            const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+            // 全屏 = DPlayer 网页全屏(dplayer-fulled)或浏览器全屏;和手势那段 _gFull 同一条,只看实时状态
+            const isFull = (c) => {
+                if (c.classList.contains('dplayer-fulled')) return true;
+                const fe = document.fullscreenElement || document.webkitFullscreenElement;
+                return !!(fe && (fe === c || fe.contains(c) || c.contains(fe)));
+            };
+            const live = (S) => !!(S && S.c && S.c._dgCtl === S);
+            const closeGear = (S) => {
+                try {
+                    const sb = S.c.querySelector('.dplayer-setting-box');
+                    if (sb && sb.classList.contains('dplayer-setting-box-open')) {
+                        sb.classList.remove('dplayer-setting-box-open');
+                        if (S.player && S.player.controller) S.player.controller.disableAutoHide = false;   // DPlayer 开齿轮时关了自动隐藏,手动收起要还回去
+                    }
+                    const m = S.c.querySelector('.dplayer-mask'); if (m) m.classList.remove('dplayer-mask-show');
+                } catch (e) { }
+            };
+            const closeDm = (S) => { const p = S.c.querySelector('.dm-settings-panel'); if (p) p.style.display = 'none'; };
+
+            // ---------- ① 进度条标记 ----------
+            const paintMarks = (S) => {
+                const vue = S.vue, p = S.player, v = p && p.video;
+                if (!S.bar || !S.bar.isConnected) S.bar = S.c.querySelector('.dplayer-bar-wrap .dplayer-bar');
+                if (!S.bar || !v) return;
+                const cur = vue._introCur;
+                // 标记跟着「拿到它时的那一集」:换集 / 换线以后、新一集 canplay 重新判定之前不画旧的(canplay 时重新认领,见 install)
+                if (cur !== S.markCur) { S.markCur = cur; S.markUrl = vue.currentUrl; }
+                let list = [];
+                if (cur && S.markUrl === vue.currentUrl && !vue._liveActive) {
+                    const hls = (p.plugins && p.plugins.hls) || null;
+                    const L = dgHlsListTotal(hls), D = v.duration;
+                    const total = L > 0 ? L : (Number.isFinite(D) && D > 0 ? D : 0);   // 和 <dg-dp-clock-ui> 一样:有清单总长按清单,没有(原生 HLS)按 video.duration
+                    const cut = vue._cutValid ? vue._cutValid() : null;
+                    const toList = (t) => (cut && window.AdClipCore && Number.isFinite(t)) ? window.AdClipCore.toCutTime(t, cut.cuts) : t;
+                    list = dgBarMarkList(cur, IntroCore, toList, total);
+                }
+                const sig = list.map(m => m.kind + m.f.toFixed(4)).join('|');
+                if (sig === S.markSig && S.markBar === S.bar) return;
+                S.markSig = sig; S.markBar = S.bar;
+                S.bar.querySelectorAll('.dg-bar-mark').forEach(el => el.remove());
+                for (const m of list) {
+                    const el = document.createElement('i');
+                    el.className = 'dg-bar-mark';
+                    el.setAttribute('data-kind', m.kind);
+                    el.title = m.label;
+                    el.style.left = (m.f * 100).toFixed(3) + '%';
+                    S.bar.appendChild(el);
+                }
+            };
+
+            // ---------- ④ 线路信息 ----------
+            const hookHls = (h) => {
+                if (!h || h._dgInfoHooked || typeof h.on !== 'function' || !window.Hls || !Hls.Events) return;
+                h._dgInfoHooked = true;
+                h._dgInfoFr = [];
+                if (Hls.Events.BUFFER_CODECS) h.on(Hls.Events.BUFFER_CODECS, (evt, d) => {
+                    try { const t = d && (d.video || d.audiovideo), cd = t && (t.codec || t.levelCodec); if (cd) h._dgVCodec = String(cd); } catch (e) { }
+                });
+                if (Hls.Events.FRAG_LOADED) h.on(Hls.Events.FRAG_LOADED, (evt, d) => {
+                    try {
+                        const f = d && d.frag;
+                        if (!f || (f.type && f.type !== 'main')) return;
+                        const st = f.stats || d.stats, b = st && (st.loaded || st.total);
+                        if (!(b > 0) || !(f.duration > 0)) return;
+                        const a = h._dgInfoFr; a.push({ b, d: f.duration, l: f.level }); if (a.length > 16) a.shift();
+                        if (!st._dgIdb) h._dgInfoNet = (h._dgInfoNet || 0) + 1;   // 📦 离线缓存里取的片只算码率,不算网速
+                    } catch (e) { }
+                });
+            };
+            const infoText = (S) => {
+                const vue = S.vue, p = S.player, v = p && p.video, s = vue.currentSource;
+                if (!v || !s) return '';
+                let res = '';
+                try { res = vue.srcResLabel(s) || ''; } catch (e) { }
+                if (!res && v.videoWidth > 0 && v.videoHeight > 0) { try { res = DG_RES_LABEL[vue._resTagOf(v.videoWidth, v.videoHeight)] || ''; } catch (e) { } }
+                let codec = '', bps = 0, kBps = null;
+                const h = (p.plugins && p.plugins.hls) || null;
+                if (h) {
+                    hookHls(h);   // 正常在 _attachHlsErrorHook 里就挂上了;漏掉的实例这里补(补挂前的编码事件拿不到,下面再读缓冲器)
+                    const li = h.currentLevel >= 0 ? h.currentLevel : h.loadLevel;
+                    const lv = h.levels && h.levels[li];
+                    if (lv) {
+                        const at = lv.attrs || {};
+                        codec = lv.videoCodec || at.CODECS || '';
+                        // 资源站清单常写假的 BANDWIDTH=1000(1080P 显示成「1 Kbps」)→ 低于 100 Kbps 的当不知道,下面按实际分片大小算
+                        bps = [+lv.bitrate, +at['AVERAGE-BANDWIDTH'], +at.BANDWIDTH].find(x => x >= 1e5) || 0;
+                    }
+                    if (!dgCodecName(codec)) {
+                        codec = h._dgVCodec || '';
+                        if (!codec) { try { const tr = h.bufferController && h.bufferController.tracks, tv = tr && (tr.video || tr.audiovideo); codec = (tv && (tv.codec || tv.levelCodec)) || ''; } catch (e) { } }
+                    }
+                    if (!(bps > 0)) bps = dgFragBitrate(h._dgInfoFr, h.levels && h.levels.length > 1 ? li : null);
+                }
+                if (!vue.dgAnon) {   // 👑 没登录不显示测速数字(和线路面板一样)
+                    const k = s._segKBps;
+                    if (typeof k === 'number' && k > 0 && !s._segShared) kBps = k;   // 本机实测(后台测速 / 在播线路的前几片)
+                    else if (h && h._dgInfoNet > 0 && h.bandwidthEstimate > 0) kBps = h.bandwidthEstimate / 8 / 1024;   // hls.js 按拉过的片估的带宽(bit/s)
+                    else if (typeof k === 'number' && k > 0) kBps = k;   // 同地区别的用户测的
+                }
+                return dgLineInfoText({ res, codec, bps, kBps });
+            };
+            const paintInfo = (S) => {
+                let txt = '';
+                try { txt = infoText(S); } catch (e) { }
+                if (txt === S.infoText) return;
+                S.infoText = txt;
+                if (S.info) S.info.textContent = txt;
+                if (S.infoRow) {
+                    const val = S.infoRow.querySelector('.dg-line-info-val'); if (val) val.textContent = txt;
+                    S.infoRow.classList.toggle('dg-ctl-off', !txt);
+                }
+            };
+
+            // ---------- ② 选集 ----------
+            const epsOn = (vue) => (vue.episodeList || []).length > 1 && !vue.previewLocked && !vue._liveActive && !(vue.currentGroup && vue.currentGroup._isLive);
+            const closeEps = (S) => {
+                if (!S) return;
+                if (live(S)) S.c.classList.remove('dg-eps-open');
+                if (S.onKey) { window.removeEventListener('keydown', S.onKey, true); S.onKey = null; }
+                if (S.onDoc) { document.removeEventListener('click', S.onDoc, true); S.onDoc = null; }
+            };
+            const syncEps = (S) => {
+                const on = epsOn(S.vue);
+                S.c.classList.toggle('dg-has-eps', on);
+                if (!on && S.c.classList.contains('dg-eps-open')) closeEps(S);
+            };
+            const renderEps = (S) => {
+                const vue = S.vue, list = vue.episodeList || [], curUrl = vue.currentUrl;
+                const box = S.panel.querySelector('.dg-eps-list');
+                let ci = -1;
+                box.className = 'dg-eps-list' + (list.some(e => String(e.name || '').length > 7) ? ' dg-eps-long' : '');   // 集名普遍很长(综艺)时加宽格子,同页面 ep-grid-long
+                box.innerHTML = list.map((e, i) => {
+                    const on = e.url === curUrl; if (on) ci = i;
+                    const nm = e.name || ('第' + (i + 1) + '集');
+                    // 默认风格跟页面选集一样只写集号(「第05集」→ 5);认不出集号的照旧写原名
+                    const show = (document.documentElement.getAttribute('data-style') === 'default' && vue.epShortLabel && vue.epShortLabel(nm)) || nm;
+                    return '<div class="dg-eps-item' + (on ? ' on' : '') + '" data-i="' + i + '" title="' + esc(nm) + '">' + esc(show) + '</div>';
+                }).join('');
+                const sub = S.panel.querySelector('.dg-eps-sub'); if (sub) sub.textContent = '共 ' + list.length + ' 集';
+                S.panelUrl = curUrl; S.panelN = list.length;
+                // 当前集滚到列表中间(手算 scrollTop:scrollIntoView 会连页面一起滚)
+                const it = ci >= 0 ? box.children[ci] : null;
+                box.scrollTop = it ? Math.max(0, it.offsetTop - (box.clientHeight - it.offsetHeight) / 2) : 0;
+            };
+            const openEps = (S) => {
+                if (!epsOn(S.vue) || S.locked) return;
+                closeGear(S); closeDm(S);
+                let el = S.panel;
+                if (!el || !el.isConnected) {
+                    el = document.createElement('div');
+                    el.className = 'dg-eps-panel';
+                    el.setAttribute('role', 'dialog');
+                    el.setAttribute('aria-label', '选集');
+                    el.innerHTML = '<div class="dg-eps-head"><span class="dg-eps-title">选集</span><span class="dg-eps-sub"></span>' +
+                        '<span class="dg-eps-x" role="button" aria-label="关闭选集">' + dgPlayerSkin.svg('x') + '</span></div><div class="dg-eps-list"></div>';
+                    // 面板里的点按不往 #dplayer 冒泡:双击快进 / 单击切控制栏 / 电脑中央播放键都不该被它触发;touchstart 不冒泡 = 亮度音量手势不接管,列表照常滚
+                    ['touchstart', 'touchend', 'click', 'dblclick', 'mousedown', 'contextmenu'].forEach(t => el.addEventListener(t, (e) => e.stopPropagation()));
+                    el.querySelector('.dg-eps-x').addEventListener('click', () => closeEps(S));
+                    el.querySelector('.dg-eps-list').addEventListener('click', (e) => {
+                        const it = e.target && e.target.closest ? e.target.closest('.dg-eps-item') : null;
+                        if (!it) return;
+                        const ep = (S.vue.episodeList || [])[+it.getAttribute('data-i')];
+                        closeEps(S);
+                        if (ep && ep.url && ep.url !== S.vue.currentUrl) S.vue.playEp(ep.url);   // 和页面上点选集同一条路(换更快的线路、4K 次数用完换回都在里面)
+                    });
+                    S.c.appendChild(el);
+                    S.panel = el;
+                }
+                S.c.classList.add('dg-eps-open');
+                renderEps(S);
+                if (!S.onKey) {
+                    // Esc 只收面板:window 捕获阶段,先于 DPlayer 热键(Esc 退网页全屏)和页面上 Esc 关播放页
+                    S.onKey = (e) => {
+                        if (e.key !== 'Escape' && e.key !== 'Esc') return;
+                        if (!live(S) || !S.c.classList.contains('dg-eps-open')) { closeEps(S); return; }
+                        e.preventDefault(); e.stopImmediatePropagation();
+                        closeEps(S);
+                    };
+                    window.addEventListener('keydown', S.onKey, true);
+                }
+                if (!S.onDoc) {
+                    S.onDoc = (e) => { if (!S.c.contains(e.target)) closeEps(S); };   // 点播放器外面(没全屏时点页面)也收起
+                    document.addEventListener('click', S.onDoc, true);
+                }
+            };
+            const toggleEps = (S) => { if (S.c.classList.contains('dg-eps-open')) closeEps(S); else openEps(S); };
+
+            // ---------- ③ 锁屏 ----------
+            const peek = (S) => {
+                S.c.classList.add('dg-lock-peek');
+                clearTimeout(S.peekT);
+                S.peekT = setTimeout(() => { if (live(S)) S.c.classList.remove('dg-lock-peek'); }, PEEK_MS);
+            };
+            const setLocked = (S, on) => {
+                on = !!on && isFull(S.c) && mq('(pointer: coarse)');
+                const was = S.locked;
+                S.locked = on;
+                S.c.classList.toggle('dg-locked', on);
+                if (S.lock) {
+                    S.lock.innerHTML = dgPlayerSkin.svg(on ? 'lock' : 'unlock');
+                    S.lock.setAttribute('aria-label', on ? '解锁屏幕' : '锁定屏幕');
+                }
+                const p = S.player;
+                if (on) {
+                    closeEps(S); closeGear(S); closeDm(S);
+                    try { if (p.controller && p.controller.hide) p.controller.hide(); else S.c.classList.add('dplayer-hide-controller'); } catch (e) { }
+                    peek(S);
+                    try { p.notice('屏幕已锁定', 1500); } catch (e) { }
+                } else {
+                    clearTimeout(S.peekT); S.c.classList.remove('dg-lock-peek');
+                    if (was) {
+                        try { if (p.controller && p.controller.setAutoHide) p.controller.setAutoHide(); } catch (e) { }
+                        try { p.notice('已解锁', 1000); } catch (e) { }
+                    }
+                }
+            };
+            const fsSync = (S) => {
+                if (!live(S)) return;
+                const on = isFull(S.c);
+                S.c.classList.toggle('dg-fs', on);
+                if (!on && S.locked) setLocked(S, false);   // 退出全屏 = 解锁
+            };
+            // #dplayer 上的捕获阶段监听(先于双击快进 / 单击切控制栏 / 亮度音量手势 / DPlayer 自己的点击):
+            //   锁着:除了点锁,什么都拦下(touchend / touchmove 顺带 preventDefault:不合成 click、不滚不缩放),点一下让锁露出来;
+            //   选集面板开着:点面板外 = 只收面板(点在控制栏按钮上的照常生效)
+            const onCap = (c, e) => {
+                const S = c._dgCtl;
+                if (!S) return;
+                const t = e.target, at = (sel) => !!(t && t.closest && t.closest(sel));
+                if (S.locked) {
+                    if (at('.dg-lock-btn')) return;
+                    if (e.cancelable && e.type !== 'touchstart') e.preventDefault();
+                    e.stopPropagation(); e.stopImmediatePropagation();
+                    if (e.type === 'touchend' || e.type === 'click') peek(S);
+                    return;
+                }
+                if ((e.type === 'click' || e.type === 'touchend') && c.classList.contains('dg-eps-open')) {
+                    if (at('.dg-eps-panel') || at('.dg-eps-icon') || at('.dg-mob-row[data-dg="eps"]') || at('.dg-lock-btn')) return;
+                    closeEps(S);
+                    if (at('.dplayer-controller')) return;
+                    if (e.cancelable) e.preventDefault();   // 点画面:只收面板,不暂停、不切控制栏
+                    e.stopPropagation(); e.stopImmediatePropagation();
+                }
+            };
+
+            const tick = (S) => {
+                paintMarks(S);
+                const now = Date.now();
+                if (now - S.infoAt < 1000) return;
+                S.infoAt = now;
+                syncEps(S);
+                paintInfo(S);
+                if (S.panel && S.c.classList.contains('dg-eps-open')) {
+                    const L = S.vue.episodeList || [];
+                    if (S.panelUrl !== S.vue.currentUrl || S.panelN !== L.length) renderEps(S);   // 开着面板时换了集(放完自动下一集)/ 选集表变了
+                }
+            };
+            let docHooked = false;
+            const install = (player, c, vue) => {
+                if (!player || !c || !vue || !player.video) return false;
+                const old = c._dgCtl;
+                if (old && old.player === player) return false;
+                if (old) { closeEps(old); clearTimeout(old.peekT); }
+                const S = { c, player, vue, locked: false, bar: null, markSig: null, markBar: null, markCur: undefined, markUrl: null, infoText: null, infoAt: 0, panel: null, panelUrl: null, panelN: 0, peekT: 0, onKey: null, onDoc: null, lock: null, info: null, infoRow: null };
+                c._dgCtl = S;
+                c.classList.remove('dg-locked', 'dg-lock-peek', 'dg-eps-open');
+                const right = c.querySelector('.dplayer-icons-right');
+                if (right) {
+                    // 选集按钮:下一集右边(只有一集 / 直播 / 未登录预览时由 CSS 按 dg-has-eps 藏掉)
+                    if (!right.querySelector('.dg-eps-icon')) {
+                        const html = '<div class="dplayer-icon dg-eps-icon" data-balloon="选集" data-balloon-pos="up" role="button" aria-label="选集"><span class="dplayer-icon-content">' + dgPlayerSkin.svg('eps') + '</span></div>';
+                        const nx = right.querySelector('.dplayer-next-icon');
+                        if (nx) nx.insertAdjacentHTML('afterend', html); else right.insertAdjacentHTML('afterbegin', html);
+                        const btn = right.querySelector('.dg-eps-icon');
+                        if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); toggleEps(S); });
+                    }
+                    // 线路信息小字:右边按钮组最前面(播放器 ≥900px 宽才显示,见 dg-wide)
+                    if (!right.querySelector('.dg-line-info')) right.insertAdjacentHTML('afterbegin', '<span class="dg-line-info"></span>');
+                    S.info = right.querySelector('.dg-line-info');
+                }
+                // 手机齿轮菜单:选集放第一行,线路信息放最后一行(只看不点)。.dg-mob-row 电脑上 CSS 藏掉
+                const sp = c.querySelector('.dplayer-setting-origin-panel');
+                if (sp) {
+                    if (!sp.querySelector('.dg-mob-row[data-dg="eps"]')) {
+                        sp.insertAdjacentHTML('afterbegin', '<div class="dplayer-setting-item dg-mob-row" data-dg="eps"><span class="dplayer-label">选集</span><span class="dg-mob-arrow">›</span></div>');
+                        sp.querySelector('.dg-mob-row[data-dg="eps"]').addEventListener('click', (e) => { e.stopPropagation(); closeGear(S); openEps(S); });
+                    }
+                    if (!sp.querySelector('.dg-mob-row[data-dg="lineinfo"]')) {
+                        sp.insertAdjacentHTML('beforeend', '<div class="dplayer-setting-item dg-mob-row dg-ctl-off" data-dg="lineinfo"><span class="dplayer-label">线路信息</span><span class="dg-line-info-val"></span></div>');
+                        sp.querySelector('.dg-mob-row[data-dg="lineinfo"]').addEventListener('click', (e) => e.stopPropagation());   // 不关菜单,也别冒泡到 #dplayer
+                    }
+                    S.infoRow = sp.querySelector('.dg-mob-row[data-dg="lineinfo"]');
+                }
+                const si = c.querySelector('.dplayer-setting-icon');
+                if (si) si.addEventListener('click', () => { if (live(S)) { syncEps(S); paintInfo(S); } });   // 暂停时没有 timeupdate:打开齿轮时现算一次
+                // 锁:#dplayer 里左边中间;自己的点按不往 #dplayer 冒泡(不算点画面、不凑双击)
+                c.querySelectorAll('.dg-lock-btn').forEach(x => x.remove());
+                const lk = document.createElement('div');
+                lk.className = 'dg-lock-btn';
+                lk.setAttribute('role', 'button');
+                ['touchstart', 'touchend', 'mousedown', 'dblclick'].forEach(t => lk.addEventListener(t, (e) => e.stopPropagation()));
+                lk.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); if (live(S)) setLocked(S, !S.locked); });
+                c.appendChild(lk);
+                S.lock = lk;
+                setLocked(S, false);
+                // 容器上的监听只挂一次(容器跨播放器重建复用,监听按 c._dgCtl 找当前这一份)
+                if (!c._dgCtlOn) {
+                    c._dgCtlOn = true;
+                    const cap = (e) => onCap(c, e);
+                    ['touchstart', 'touchend', 'click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup'].forEach(t => c.addEventListener(t, cap, true));
+                    c.addEventListener('touchmove', cap, { capture: true, passive: false });
+                    if (window.ResizeObserver) {
+                        try { new ResizeObserver((en) => { for (const x of en) c.classList.toggle('dg-wide', x.contentRect.width >= WIDE); }).observe(c); } catch (e) { }
+                    }
+                }
+                if (!docHooked) {
+                    docHooked = true;
+                    const onFs = () => { const c2 = document.getElementById('dplayer'), S2 = c2 && c2._dgCtl; if (S2) { fsSync(S2); setTimeout(() => fsSync(S2), 120); } };
+                    document.addEventListener('fullscreenchange', onFs);
+                    document.addEventListener('webkitfullscreenchange', onFs);
+                }
+                // 这个播放器实例的事件(DPlayer 重建后跟着新实例重挂)
+                const on = (ev, f) => { try { player.on(ev, () => { if (live(S)) f(); }); } catch (e) { } };
+                on('timeupdate', () => tick(S));
+                on('progress', () => paintMarks(S));   // 暂停时没有 timeupdate,缓冲还在走:标记拉到了也能画出来
+                on('durationchange', () => paintMarks(S));
+                // 新一集 canplay:skipManager.load(先挂的,先跑)已经按新一集重置 / 保留了 _introCur,这里认领给当前这一集
+                on('canplay', () => { S.markCur = vue._introCur; S.markUrl = vue.currentUrl; S.markSig = null; S.infoAt = 0; tick(S); });
+                on('loadedmetadata', () => { S.infoAt = 0; tick(S); });
+                ['fullscreen', 'fullscreen_cancel', 'webfullscreen', 'webfullscreen_cancel'].forEach(ev => on(ev, () => { fsSync(S); setTimeout(() => fsSync(S), 120); }));
+                fsSync(S); syncEps(S); paintInfo(S); paintMarks(S);
+                return true;
+            };
+            return { install, hookHls };
+        })();
+        // </dg-player-ctl>
         window._dgHlsCustomType = function (video, player) {
             try {
                 if (window._dgPreferNativeHls || !window.Hls || !Hls.isSupported()) {   // 原生通道(DPlayer 已设好 video.src)
@@ -17375,6 +19248,19 @@
                 return s;
             }
             function same(a, b) { return key(a) === key(b); }
+            // 搜索结果卡片的名次档:0 = 片名就是搜的词(写法不同也算,见 key)、1 = 搜的词后面只多了季数 / 续集号 / 年份 / 版本(第二季、2、(2023)、沪语版、剧场版)、
+            //   2 = 其他(片名里带着这个词的别的片、按演员 / 拼音 / 打错字搜出来的)。同一档里照旧按线路多少排。words = 搜的词(原词 + 纠错后的词)
+            var TAIL = /^(第[0-9]+[季部辑]|[0-9]{1,2}|\((19|20)[0-9]{2}\)|[一-龥]{1,3}版|特别篇|国语|粤语|普通话)$/;
+            function rank(name, words) {
+                var k = key(name), best = 2, i, q;
+                for (i = 0; words && i < words.length; i++) {
+                    q = words[i] ? key(words[i]) : '';
+                    if (!q) continue;
+                    if (k === q) return 0;
+                    if (k.length > q.length && k.indexOf(q) === 0 && TAIL.test(k.slice(q.length))) best = 1;
+                }
+                return best;
+            }
             function dirty(n) {
                 if (n.replace(ZW, '') !== n || /^\s|\s$/.test(n)) return 2;
                 return /[一-龥]\s|\s[一-龥]/.test(n) ? 1 : 0;
@@ -17486,7 +19372,7 @@
                 var keep = g ? g.items : sm.filter(function (it) { return String(it.vod_name || '').trim() === String(name || '').trim(); });
                 return list.filter(function (it) { return keep.indexOf(it) >= 0 || other.indexOf(it) >= 0; });
             }
-            return { key: key, same: same, groups: groups, pick: pick };
+            return { key: key, same: same, rank: rank, groups: groups, pick: pick };
         })();
         // </dg-title-core>
 
@@ -17840,8 +19726,11 @@
 
                     // 恢复缺失的状态变量
                     keyword: '', loading: false, searched: false, rawList: [], searchFix: null,
+                    searchedKw: '',   // 这次真正搜的词(结果排序用:片名就是它的排最前;输入框改了不算,重新搜了才换)
                     showDetail: false, currentGroup: null, currentSource: null,
                     episodeList: [], currentUrl: '', loadingDetail: false,
+                    epAllOpen: false,
+                    epsBelow: (function () { try { return localStorage.getItem('donggua_eps_dock') === 'below'; } catch (e) { return false; } })(),   // 💻 电脑上选集放视频下面(默认放右边一栏)   // 📱 默认风格手机上选集一行横滑,true = 展开成整张网格(「全部 N 集」)
                     imageMap: {}, fallbackMap: {}, heroList: [],   // 轮播当前第几张不放这里(放这里 6 秒一切就整页重渲),在 <dg-hero-dots> 里
                     heroState: 'wait',   // 轮播:'wait' 等数据(占住高度,见 .hero-ph)/ 'ok' 有了 / 'none' 拿不到(撤掉占位)
                     infoBgSize: (window.devicePixelRatio || 1) >= 2 ? 'w1280' : 'w780',   // 「更多信息」弹窗顶部背景图(框最宽 800px、半透明),不用原图
@@ -18004,6 +19893,9 @@
                     introBtn: { show: false, label: '跳过片头', to: 0, start: 0, kind: 'op', flag: '_introSkipped' },   // 悬浮按钮状态(由 skipManager.check 驱动)
                     coverScale: (function () { try { return parseFloat(localStorage.getItem('donggua_cover_scale')) || 1; } catch (e) { return 1; } })(),  // 📐 封面+文字等比缩放(几档,跨设备)
                     coverScaleLevels: [{ v: 0.9, label: '小' }, { v: 1.0, label: '标准' }, { v: 1.15, label: '大' }, { v: 1.35, label: '特大' }],
+                    // 🔘 按钮大小:s / m / l(m = 原样);<html data-btn> 由 head 里的脚本一进页面就挂好,这里只记住现在是哪档
+                    btnSize: (function () { try { const b = localStorage.getItem('donggua_btn_size'); return b === 's' || b === 'l' ? b : 'm'; } catch (e) { return 'm'; } })(),
+                    btnSizeLevels: [{ v: 's', label: '小' }, { v: 'm', label: '中' }, { v: 'l', label: '大' }],
 
                     // 📱 原生 App 检测 (Capacitor)
                     isNativeApp: !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()),
@@ -18688,7 +20580,11 @@
                             });
                         });
                     });
-                    return this._kzSnapGroups(out).sort((a, b) => b.sources.length - a.sources.length);
+                    // 排序:片名就是搜的词的排最前(12-08 用户:搜「繁花」那部被一堆「繁花XX」短剧挤到第 16 个)→ 只多了季数 / 版本的 → 其他;
+                    //   同一档里线路多的在前(以前只看线路多少)。搜的词用 searchedKw(这次真正发出去的词,不跟着输入框变)+ 纠错后的词
+                    const qs = [this.searchedKw, this.searchFix && this.searchFix.to], rk = new Map();
+                    const rankOf = g => { let r = rk.get(g); if (r === undefined) { r = DgTitle.rank(g.name, qs); rk.set(g, r); } return r; };
+                    return this._kzSnapGroups(out).sort((a, b) => (rankOf(a) - rankOf(b)) || (b.sources.length - a.sources.length));
                 },
                 // 已测出可用的线路(延迟 < 9000ms;'...' 测速中 / 9998 用户端播放失败 / 9999 不可用 都不显示)
                 playableSources() {
@@ -18754,7 +20650,8 @@
                     immediate: true,
                 },
                 // ⭐ 开始播放/换集时清掉这部收藏的"有更新"红点(seen)。currentUrl 只在起播/换集时变,低频
-                currentUrl(v) { if (v) this._favOnPlay(); this._srcLenArm(); },
+                currentUrl(v) { if (v) { this._favOnPlay(); this._epScrollActive(); } this._srcLenArm(); },
+                epAllOpen(v) { if (!v) this._epScrollActive(); },
                 // ⭐ 回到首页(关详情页/退出搜索)时刷新收藏状态,最多每 10 分钟一次
                 showDetail(v) {
                     // 🌙 播放页开/关的页面锁统一在这里(以前 11 处手动 add/remove,goHome 漏了 remove;那些手动的留着,重复无害):
@@ -19342,6 +21239,10 @@
                             try { localStorage.setItem('donggua_cover_scale', String(this.coverScale)); } catch (e) { }
                             this.applyCoverScale();
                             console.log('[同步] 已应用封面缩放偏好:', this.coverScale);
+                        }
+                        // 🔘 按钮大小跨设备同步(只认 s / m / l)
+                        if (['s', 'm', 'l'].indexOf(data.settings.btnSize) >= 0 && data.settings.btnSize !== this.btnSize) {
+                            this.applyBtnSize(data.settings.btnSize);
                         }
                         // 🚀 自动选最快线路开关跨设备同步(本机刚点、还没推上去的不被服务器旧值盖掉)
                         if (typeof data.settings.autoFastest === 'boolean' && !this._fastPushT) {
@@ -20101,6 +22002,22 @@
                     this.coverScale = v;
                     this.applyCoverScale();
                     this.saveSettings('coverScale');
+                },
+                // 🔘 按钮大小:换 <html data-btn>(中 = 去掉属性)+ 记在本机;setBtnSize 是设置里点的,另外推到服务器跨设备同步
+                applyBtnSize(v) {
+                    if (v !== 's' && v !== 'l') v = 'm';
+                    this.btnSize = v;
+                    try { if (v === 'm') document.documentElement.removeAttribute('data-btn'); else document.documentElement.setAttribute('data-btn', v); } catch (e) { }
+                    try { localStorage.setItem('donggua_btn_size', v); } catch (e) { }
+                },
+                setBtnSize(v) {
+                    this.applyBtnSize(v);
+                    if (this.syncEnabled && this.syncToken) {
+                        fetch('/api/settings/push', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ token: this.syncToken, settings: { btnSize: this.btnSize } })
+                        }).catch(() => { });
+                    }
                 },
 
                 // handleFooterClick removed (now using visible logout button)
@@ -21074,6 +22991,39 @@
                         r.indexOf('1080') >= 0 ? 2 : r.indexOf('720') >= 0 ? 1 : 0;
                 },
                 srcResRank(s) { return this._srcResRankOf(this._srcResOf(s)); },
+                // 🎬 默认风格的选集格子只写集号:「第05集」「05」「EP5」「5集」→ "5";认不出(综艺期名、正片、第12集上)返回空串,照旧显示原名
+                // 💻 选集「放到下面 / 放到右边」:记在本机;挪回右边一栏时把在播的那集滚进视野
+                toggleEpsDock() {
+                    this.epsBelow = !this.epsBelow;
+                    try { localStorage.setItem('donggua_eps_dock', this.epsBelow ? 'below' : 'right'); } catch (e) { }
+                    this._epScrollActive();
+                },
+                epShortLabel(name) {
+                    const s = String(name || '').trim();
+                    const m = /^(?:第\s*)?0*(\d{1,4})\s*[集话話]?$/.exec(s) || /^ep?\s*\.?\s*0*(\d{1,4})$/i.exec(s);
+                    return m ? m[1] : '';
+                },
+                // 🎬 换集后把正在播的那一集滚到看得见的地方:电脑右栏(上下滚)、手机横滑那一行(左右滚)。只动这两个小滚动区,不动整页
+                _epScrollActive() {
+                    this.$nextTick(() => {
+                        try {
+                            if (document.documentElement.getAttribute('data-style') !== 'default') return;
+                            const btn = document.querySelector('.player-layout .ep-grid .ep-btn.active');
+                            if (!btn) return;
+                            const r = btn.getBoundingClientRect();
+                            const sec = btn.closest('[data-sec="eps"]');
+                            if (sec && sec.scrollHeight > sec.clientHeight + 4 && getComputedStyle(sec).overflowY === 'auto') {
+                                const sr = sec.getBoundingClientRect();
+                                if (r.top < sr.top + 56 || r.bottom > sr.bottom - 8) sec.scrollTop += (r.top - sr.top) - sec.clientHeight / 3;
+                            }
+                            const grid = btn.parentElement;
+                            if (grid && grid.scrollWidth > grid.clientWidth + 4) {
+                                const gr = grid.getBoundingClientRect();
+                                grid.scrollLeft += (r.left - gr.left) - (grid.clientWidth - r.width) / 2;
+                            }
+                        } catch (e) { }
+                    });
+                },
                 srcResLabel(s) {
                     const r = String(this._srcResOf(s) || '').toLowerCase();
                     if (!r) return '';
@@ -25050,7 +27000,7 @@
                     this._originalTitle = originalTitle;  // 保存原始标题用于搜索
                     this.doSearch();
                 },
-                clearSearch() { this.searched = false; this.keyword = ''; this.rawList = []; this._originalTitle = ''; this.searchFix = null; },
+                clearSearch() { this.searched = false; this.keyword = ''; this.rawList = []; this._originalTitle = ''; this.searchFix = null; this.searchedKw = ''; },
                 // 🔤 纠错提示上的「只搜「原词」」:这一次不让服务器纠错
                 searchNoFix() { this._noFixOnce = true; this.doSearch(); },
                 doSearch() {
@@ -25079,6 +27029,7 @@
                     this.loading = true;
                     this.searched = true;
                     this.rawList = [];
+                    this.searchedKw = String(this.keyword).trim();
                     window.scrollTo({ top: 0, behavior: 'smooth' });
 
                     // TV 模式：聚焦到返回首页按钮
@@ -26255,7 +28206,9 @@
                     if (!this.currentGroup || !this.currentGroup.name) return null;
                     const cur = (this.episodeList || []).find(e => e.url === this.currentUrl);
                     const epName = (cur && cur.name) || '';
-                    const id = encodeURIComponent(this.currentGroup.name + '|' + epName + '|v5' + this._danmakuHints());
+                    // 🔁 用户在「弹幕不对?换一个」里给这部剧挑过候选:末尾加 |c:编号(服务器只用那一部;地址变了,浏览器 / CF 缓存也各是各的)
+                    const pick = this._dmPickNow();
+                    const id = encodeURIComponent(this.currentGroup.name + '|' + epName + '|v6' + this._danmakuHints() + (pick ? '|c:' + pick.c : ''));
                     return {
                         // 💬 用户弹幕:DPlayer 的第二个弹幕端点,和平台弹幕合进同一个列表(见 _dmBackend.readUser / lib/comments)。
                         //    id 与平台弹幕相同(_dmBackend 靠它丢晚到的旧弹幕);token 参数可以是空的 —— 带着它 Service Worker 就不缓存这个请求
@@ -26272,6 +28225,59 @@
                         // 不用 DPlayer 的 bottm 选项(% 语义按宽度算、不可靠)。unlimited 由用户"海量弹幕"开关控制。
                         unlimited: false
                     };
+                },
+                // 🔁 「弹幕不对?换一个」(弹幕设置面板里那一行,见 danmakuStyle.mount):自动匹配挑错了剧(同名不同年、第二季配成第一季…),
+                //    用户从候选里挑一部,按剧记在本机(dmPick),之后各集弹幕 id 都带 |c:编号。服务器见 danmakuParseId / danmakuForcedPool / danmakuCandList。
+                //    这部剧在本机的键:剧名|类型(年份另记,见 dmPick.get)
+                _dmPickKey() {
+                    const g = this.currentGroup;
+                    if (!g || !g.name) return null;
+                    const h = this._danmakuHints();
+                    return { key: g.name + '|' + ((/\|k:([a-z]+)/.exec(h) || [])[1] || ''), year: (/\|y:(\d{4})/.exec(h) || [])[1] || '' };
+                },
+                _dmPickNow() {
+                    const p = this._dmPickKey();
+                    return p ? dmPick.get(p.key, p.year) : null;
+                },
+                // 候选列表(GET /api/danmaku/cands,id 与弹幕请求同口径、不带 c:)。同一集 5 分钟内不重问。
+                //    返回 { list, auto, cur, forced, curLabel, showKey, why }:cur = 现在用的那部(挑过的 / 否则服务器估计的自动匹配)
+                async _dmPickList() {
+                    const g = this.currentGroup, p = this._dmPickKey();
+                    if (!g || !g.name || !p || !this.danmakuEnabled || this._liveActive) return { list: [], why: 'none' };
+                    const cur = (this.episodeList || []).find(e => e.url === this.currentUrl);
+                    // 日期式综艺(按腾讯发布日期认集):带上发弹幕请求时的视频时长,服务器才估得出自动用的是哪一部
+                    const s = _dmBackend.sent;
+                    const raw = g.name + '|' + ((cur && cur.name) || '') + '|v6' + this._danmakuHints() + ((s && s.key === _dmBackend.key && s.d) ? '|d:' + s.d : '');
+                    const c = this._dmPickCache;
+                    let r = (c && c.raw === raw && Date.now() - c.at < 300e3) ? c.r : null;
+                    if (!r) {
+                        try {
+                            const x = await fetchT('/api/danmaku/cands?id=' + encodeURIComponent(raw), { credentials: 'same-origin' }, 30000);
+                            r = x.ok ? await x.json() : null;
+                        } catch (e) { r = null; }
+                        if (!r || r.code !== 0) return { list: [], why: 'fail', showKey: p.key };
+                        if (Array.isArray(r.list) && r.list.length) this._dmPickCache = { raw, at: Date.now(), r };
+                    }
+                    const pk = dmPick.get(p.key, p.year);
+                    return { list: Array.isArray(r.list) ? r.list : [], auto: r.auto || '', cur: pk ? pk.c : (r.auto || ''), forced: !!pk, curLabel: pk ? (pk.l || '') : '', showKey: p.key, why: r.needLogin ? 'login' : (r.why || '') };
+                },
+                // 挑中一部(c = 候选编号)/ 恢复自动匹配(c = ''):记下来,马上按新 id 重载这一集的弹幕。
+                //    showKey = 打开列表时是哪部剧:列表还没收起就换了剧,不能把上一部的候选记到这一部头上
+                _dmPickSet(c, label, showKey) {
+                    const p = this._dmPickKey();
+                    if (!p || (showKey && showKey !== p.key)) return false;
+                    dmPick.set(p.key, c ? { c: String(c), l: String(label || '').slice(0, 60), y: p.year } : null);
+                    const opt = this._buildDanmakuOption();
+                    if (!opt || typeof dp === 'undefined' || !dp || !dp.danmaku) return false;
+                    if (opt.id === _dmBackend.want) return true;
+                    const key = this._danmakuKey();
+                    this._dmRecheckTok = (this._dmRecheckTok || 0) + 1;   // 还在等时长的同键重查拿的是旧 id,作废(见 _dmRecheckDuration)
+                    _dmBackend.want = opt.id;
+                    _dmBackend.key = key;
+                    this._lastDanmakuKey = key;
+                    try { dp.danmaku.reload({ id: opt.id, address: opt.api, user: opt.user, addition: opt.addition }); } catch (e) { return false; }
+                    this._dmTimeBegin();   // 弹幕可能换了平台:按集自动校正(只芒果)按新弹幕重判;手动调的弹幕时间照旧
+                    return true;
                 },
                 // 📅 同键换源/换集(没重载弹幕)时:日期式集名的弹幕是服务器按"那天腾讯条目里时长对得上"认的(server.js danmakuAirDatePick),
                 //    同名的另一条剪辑(资源站同一天两条同名、或换到别的站)时长不同就该是别的弹幕。拿到新视频时长后与上次请求用的时长比,
@@ -26648,7 +28654,7 @@
                                 c.appendChild(el);
                             }
                             const lb = this.introBtn.label || '跳过片头';
-                            el.innerHTML = '<i class="fas ' + (lb === '下一集' ? 'fa-step-forward' : 'fa-forward') + '"></i> ' + lb;
+                            el.innerHTML = dgPlayerSkin.svg(lb === '下一集' ? 'next' : 'skip') + '<span></span>'; el.lastChild.textContent = lb;
                         } else if (el) { el.remove(); }
                     } catch (e) { }
                 },
@@ -29705,6 +31711,11 @@
                                                         </div>
                                                         <div class="dm-off-hint">单位秒。弹幕比画面晚就点提前,比画面早就点推后</div>
                                                     </div>
+                                                    <div class="dm-set-row dm-pick-toggle" style="cursor:pointer;">
+                                                        <span class="dm-pick-head">弹幕不对?换一个</span>
+                                                        <span class="dm-set-arrow">${dgPlayerSkin.svg('chevD')}</span>
+                                                    </div>
+                                                    <div class="dm-pick-list"></div>
                                                     ${sl('rows', '行数', 1, 20, 1)}
                                                     ${sl('speed', '速度', 1, 10, 1)}
                                                     ${sl('font', '字号', 12, 44, 1)}
@@ -29712,10 +31723,10 @@
                                                     <div class="dm-set-row dm-font-toggle" style="cursor:pointer;">
                                                         <span class="dm-set-label">字体</span>
                                                         <span class="dm-set-val dm-font-cur-label" style="width:auto;flex:1;text-align:right;">${(this.FONTS.find(f => f.v === this.cfg.fontfam) || this.FONTS[0]).label}</span>
-                                                        <span class="dm-set-arrow">▼</span>
+                                                        <span class="dm-set-arrow">${dgPlayerSkin.svg('chevD')}</span>
                                                     </div>
                                                     <div class="dm-font-list">
-                                                        ${this.FONTS.map(f => `<div class="dm-font-item ${f.v === this.cfg.fontfam ? 'dm-font-cur' : ''}" data-v="${f.v}" style="font-family:${f.v || 'inherit'};">${f.label}</div>`).join('')}
+                                                        ${this.FONTS.map(f => `<div class="dm-font-item ${f.v === this.cfg.fontfam ? 'dm-font-cur' : ''}" data-v="${f.v.replace(/"/g, '&quot;')}" style="font-family:${(f.v || 'inherit').replace(/"/g, '&quot;')};">${f.label}</div>`).join('')}
                                                     </div>
                                                 </div>`);
                                             const panel = c.querySelector('.dm-settings-panel');
@@ -29754,6 +31765,61 @@
                                             }));
                                             const offReset = panel.querySelector('.dm-off-reset');
                                             if (offReset) offReset.addEventListener('click', (e) => { e.stopPropagation(); dmTime.resetManual(); });
+                                            // 🔁 弹幕不对?换一个:点开才问服务器要这部剧的候选(见 Vue _dmPickList),点一部就记下并重载这一集弹幕(_dmPickSet)。
+                                            //    候选名字来自弹幕源,一律 textContent 写,不拼 HTML
+                                            const pickToggle = panel.querySelector('.dm-pick-toggle');
+                                            const pickList = panel.querySelector('.dm-pick-list');
+                                            if (pickToggle && pickList) {
+                                                const PLAT = { qq: '腾讯', tencent: '腾讯', qiyi: '爱奇艺', iqiyi: '爱奇艺', youku: '优酷', imgo: '芒果', mango: '芒果', mgtv: '芒果', bilibili: 'B站', bilibili1: 'B站', migu: '咪咕', sohu: '搜狐', leshi: '乐视', xigua: '西瓜', renren: '人人', hanjutv: '韩剧TV' };
+                                                const labelOf = it => it.name + (it.year ? ' (' + it.year + ')' : '') + (it.cat ? '【' + it.cat + '】' : '');
+                                                const el = (cls, text) => { const d = document.createElement('div'); d.className = cls; if (text != null) d.textContent = text; return d; };
+                                                const say = (msg) => { try { if (typeof dp !== 'undefined' && dp && typeof dp.notice === 'function') dp.notice(msg, 2500); } catch (err) { } };
+                                                let pickSeq = 0;
+                                                const choose = (r, c, label) => {
+                                                    pickList.classList.remove('open');
+                                                    if (r.forced ? c === r.cur : !c) return;   // 点的就是正在用的(挑过的那部 / 本来就是自动匹配)
+                                                    const app = window.vueApp;
+                                                    if (!app || !app._dmPickSet(c, label, r.showKey)) { say('现在换不了，开播后再试'); return; }
+                                                    say(c ? '弹幕已换成「' + label + '」' : '已恢复自动匹配弹幕');
+                                                };
+                                                const render = (r) => {
+                                                    pickList.textContent = '';
+                                                    const items = r.list.slice();
+                                                    // 挑过的那部这次没搜到(弹幕源变了):照样列在最前面,看得出现在用的是它
+                                                    if (r.forced && r.cur && !items.some(it => it.id === r.cur)) items.unshift({ id: r.cur, name: r.curLabel || '之前选的', year: '', cat: '', eps: 0, plats: [] });
+                                                    if (!items.length) {
+                                                        pickList.appendChild(el('dm-pick-empty', r.why === 'login' ? '登录后可用' : r.why === 'busy' ? '弹幕服务繁忙，稍后再试' : r.why === 'fail' ? '弹幕源暂时没响应，稍后再试' : '没找到这部剧的弹幕候选'));
+                                                    }
+                                                    items.forEach(it => {
+                                                        const on = it.id === r.cur;
+                                                        const row = el('dm-pick-item' + (on ? ' dm-pick-on' : ''));
+                                                        row.appendChild(el('dm-pick-name', (on ? '✓ ' : '') + labelOf(it)));
+                                                        const meta = (it.plats || []).map(p => PLAT[p] || p).filter(Boolean);
+                                                        if (it.eps) meta.push(it.eps + ' 集');
+                                                        if (it.id === r.auto) meta.push('自动匹配');
+                                                        if (on && r.forced) meta.push('你选的');
+                                                        if (meta.length) row.appendChild(el('dm-pick-meta', meta.join(' · ')));
+                                                        row.addEventListener('click', (e) => { e.stopPropagation(); choose(r, it.id, labelOf(it)); });
+                                                        pickList.appendChild(row);
+                                                    });
+                                                    const reset = el('dm-pick-item dm-pick-reset' + (r.forced ? '' : ' dm-pick-na'), r.forced ? '恢复自动匹配' : '现在是自动匹配');
+                                                    reset.addEventListener('click', (e) => { e.stopPropagation(); if (r.forced) choose(r, '', ''); });
+                                                    pickList.appendChild(reset);
+                                                };
+                                                pickToggle.addEventListener('click', async (e) => {
+                                                    e.stopPropagation();
+                                                    if (pickList.classList.contains('open')) { pickList.classList.remove('open'); return; }
+                                                    const seq = ++pickSeq;
+                                                    pickList.textContent = '';
+                                                    pickList.appendChild(el('dm-pick-empty', '正在找这部剧的弹幕候选…'));
+                                                    pickList.classList.add('open');
+                                                    try { panel.scrollTop = Math.max(0, pickToggle.offsetTop - 8); } catch (err) { }   // 手机上面板矮、自己滚:把这一行滚到顶上,列表跟在下面
+                                                    let r = null;
+                                                    try { r = window.vueApp ? await window.vueApp._dmPickList() : null; } catch (err) { r = null; }
+                                                    if (seq !== pickSeq || !pickList.classList.contains('open')) return;
+                                                    render(r || { list: [], why: 'fail' });
+                                                });
+                                            }
                                             // 开关：显示弹幕 / 海量弹幕(直接驱动 DPlayer；原生 danmaku_show/hide 事件负责本地+服务器持久化)
                                             panel.querySelectorAll('.dm-toggle').forEach(t => t.addEventListener('click', (e) => {
                                                 e.stopPropagation();
@@ -29774,7 +31840,10 @@
                                             });
                                             // 点面板/按钮之外关闭
                                             c.addEventListener('click', (e) => {
-                                                if (panel.style.display !== 'none' && !panel.contains(e.target) && !(btn && btn.contains(e.target))) panel.style.display = 'none';
+                                                if (panel.style.display !== 'none' && !panel.contains(e.target) && !(btn && btn.contains(e.target))) {
+                                                    panel.style.display = 'none';
+                                                    if (pickList) pickList.classList.remove('open');   // 候选列表收起:下次打开按当时这一集重新列
+                                                }
                                             });
                                         }
                                     }
@@ -29882,6 +31951,26 @@
                                     }
                                 }
 
+                                // 🎨 画质增强:齿轮菜单里加一行开关(电脑、手机都显示,紧跟洗脑循环),本机记住;新建的 <video> 先套上
+                                {
+                                    const settingPanel = dplayerContainer.querySelector('.dplayer-setting-origin-panel');
+                                    if (settingPanel && !settingPanel.querySelector('.dg-fx-row')) {
+                                        const html = `<div class="dplayer-setting-item dg-fx-row" data-dg="enhance"><span class="dplayer-label">画质增强</span><span class="dg-mob-toggle ${videoFx.on() ? 'on' : ''}"></span></div>`;
+                                        const anchor = settingPanel.querySelector('.dplayer-setting-loop') || settingPanel.querySelector('.dplayer-setting-speed');
+                                        if (anchor) anchor.insertAdjacentHTML('afterend', html);
+                                        else settingPanel.insertAdjacentHTML('beforeend', html);
+                                        const fxRow = settingPanel.querySelector('.dg-fx-row');
+                                        if (fxRow) fxRow.addEventListener('click', (e) => {
+                                            e.stopPropagation();   // 开关行不关菜单,也别冒泡到 #dplayer 的点击监听
+                                            const on = !videoFx.on();
+                                            videoFx.set(on);
+                                            const k = fxRow.querySelector('.dg-mob-toggle'); if (k) k.classList.toggle('on', on);
+                                        });
+                                    }
+                                    videoFx.apply();
+                                    try { dp.on('loadedmetadata', () => videoFx.apply()); } catch (e) { }
+                                }
+
                                 // 📱 手机端"大按钮"控制栏:被 CSS 收起的按钮(发弹幕/弹幕样式/画中画/网页全屏 + 弹幕开关)
                                 //    在齿轮菜单里以整行菜单项的形式提供(.dg-mob-row,桌面端 CSS 隐藏)。
                                 //    每行都是"代为点击原按钮/调原 API",不复制任何业务逻辑,原按钮的行为改了这里自动跟着变。
@@ -29981,6 +32070,11 @@
                                         }));
                                     }
                                 }
+
+                                // 🎛️ 进度条片头 / 片尾标记、全屏选集、锁屏、线路信息(<dg-player-ctl>;要在上面的 .dg-mob-row 之后挂,选集行插在它们最前面)
+                                try { dgPlayerCtl.install(dp, dplayerContainer, this); } catch (e) { console.warn('[播放器] 选集 / 锁屏 / 线路信息挂载失败:', e && e.message); }
+                                // 🎨 统一图标:控制栏 / 齿轮菜单 / 弹幕面板换成同一套图标(<dg-player-skin>;要在上面所有按钮、菜单行都挂好之后)
+                                try { dgPlayerSkin.install(dp, dplayerContainer); } catch (e) { console.warn('[播放器] 图标换装失败:', e && e.message); }
 
                                 // 再次点击设置按钮时关闭设置菜单
                                 const settingIcon = dplayerContainer.querySelector('.dplayer-setting-icon');
@@ -30091,7 +32185,7 @@
                             document.body.classList.remove('dplayer-fullscreen-active');
                             // 🔆 亮度手势只在全屏可用:退出全屏把亮度复位,免得非全屏下留着调暗的画面却无处可调
                             window._videoBrightness = 1;
-                            try { if (dp && dp.video) dp.video.style.filter = ''; } catch (e) { }
+                            videoFx.apply();   // 只撤亮度,画质增强留着
 
                             // 2. 📱 调用 Android 原生退出全屏接口（恢复 padding + 解锁方向 + 显示状态栏）
                             if (window.AndroidFullscreen) {
@@ -30141,6 +32235,27 @@
                         let lastTap = 0;
                         let tapTimeout = null;
                         let controllerHideTimer = null;
+                        // ⏱️ 过几秒自动收控制栏。齿轮菜单 / 弹幕设置 / 选集面板开着时不收:齿轮菜单长在控制栏里,
+                        //    控制栏一收它就跟着没了(手机上点出控制栏、再点齿轮,菜单一两秒就自己消失)→ 开着就过 3 秒再看
+                        const _ctlPanelOpen = () => {
+                            if (container.classList.contains('dg-eps-open')) return true;
+                            if (container.querySelector('.dplayer-setting-box-open')) return true;
+                            const dm = container.querySelector('.dm-settings-panel');
+                            return !!(dm && dm.style.display === 'block');
+                        };
+                        const _ctlAutoHide = (ms) => {
+                            if (controllerHideTimer) clearTimeout(controllerHideTimer);
+                            const tick = () => {
+                                if (_ctlPanelOpen()) { controllerHideTimer = setTimeout(tick, 3000); return; }
+                                controllerHideTimer = null;
+                                const controller = container.querySelector('.dplayer-controller');
+                                if (controller) controller.classList.remove('dplayer-controller-show');
+                                const ov = container.querySelector('.mobile-play-overlay');
+                                if (ov) ov.classList.remove('show');
+                                container.classList.add('dplayer-hide-controller');
+                            };
+                            controllerHideTimer = setTimeout(tick, ms);
+                        };
                         const SEEK_SECONDS = 10;  // 快进/快退秒数
 
                         // 创建提示元素
@@ -30346,13 +32461,7 @@
                             // 点击后更新状态
                             setTimeout(() => updateOverlayState(mobilePlayOverlay), 50);
                             // 交互后重置隐藏计时器
-                            if (controllerHideTimer) clearTimeout(controllerHideTimer);
-                            controllerHideTimer = setTimeout(() => {
-                                const controller = container.querySelector('.dplayer-controller');
-                                if (controller) controller.classList.remove('dplayer-controller-show');
-                                mobilePlayOverlay.classList.remove('show');
-                                container.classList.add('dplayer-hide-controller');
-                            }, 3000);
+                            _ctlAutoHide(3000);
                         });
 
                         // ========== 📱 左/右 1/3 屏幕上下滑：亮度/音量 ==========
@@ -30387,7 +32496,7 @@
                                 _gmode = null;
                                 if (e.touches.length !== 1) return;
                                 if (!_gFull()) return;   // 非全屏:不接管,让页面正常滚动
-                                if (e.target.closest('.dplayer-controller, .dplayer-setting-box, .dm-settings-panel, .intro-skip-btn, .mobile-play-overlay, .dplayer-mask, .dplayer-comment-box, .dplayer-bar-wrap')) return;
+                                if (e.target.closest('.dplayer-controller, .dplayer-setting-box, .dm-settings-panel, .intro-skip-btn, .mobile-play-overlay, .dplayer-mask, .dplayer-comment-box, .dplayer-bar-wrap, .dg-eps-panel, .dg-lock-btn')) return;
                                 const rect = container.getBoundingClientRect();
                                 _gx = e.touches[0].clientX; _gy = e.touches[0].clientY;
                                 const rx = (_gx - rect.left) / rect.width;
@@ -30416,7 +32525,7 @@
                                 } else if (_gmode === 'bri' && dp && dp.video) {
                                     const b = Math.min(2, Math.max(0.2, _gstart + delta * 1.6));
                                     window._videoBrightness = b;
-                                    try { dp.video.style.filter = 'brightness(' + b.toFixed(2) + ')'; } catch (err) { }
+                                    videoFx.apply();   // 和画质增强拼在一起写,不互相冲掉
                                     gShow('🔆 亮度 ' + Math.round(b * 100) + '%');
                                     _swipeConsumed = true;
                                 }
@@ -30460,7 +32569,9 @@
                                 e.target.closest('.intro-skip-btn') ||
                                 e.target.closest('.dplayer-comment-box') ||
                                 e.target.closest('.mobile-play-overlay') ||
-                                e.target.closest('.dplayer-mask')) {
+                                e.target.closest('.dplayer-mask') ||
+                                e.target.closest('.dg-eps-panel') ||
+                                e.target.closest('.dg-lock-btn')) {
                                 return;
                             }
 
@@ -30526,13 +32637,8 @@
 
                                             container.classList.remove('dplayer-hide-controller'); // 移除隐藏类
 
-                                            // 4秒后自动隐藏
-                                            controllerHideTimer = setTimeout(() => {
-                                                controller.classList.remove('dplayer-controller-show');
-                                                if (overlay) overlay.classList.remove('show');
-                                                container.classList.add('dplayer-hide-controller');
-                                                controllerHideTimer = null;
-                                            }, 4000);
+                                            // 4秒后自动隐藏(菜单开着就等它关了再收)
+                                            _ctlAutoHide(4000);
                                         }
                                     }
                                 }, 300);
@@ -31581,6 +33687,7 @@
                     const oldHls = (typeof dp !== 'undefined' && dp && dp.plugins && dp.plugins.hls) || null;
                     if (danmakuOpt) dp.switchVideo({ url, type: t }, danmakuOpt);
                     else dp.switchVideo({ url, type: t });
+                    videoFx.apply();   // 🎨 画质增强:换集 / 换线路后再套一次(元素没换时是空操作)
                     if (t !== 'hls') {
                         // 🎌 原生 <video> 通道(Kazumi MP4 直链):DPlayer 的 'normal' 不碰 hls,旧 hls 实例还挂着 → switchVideo 【之后】
                         //    手动销毁并摘掉(此刻 video.src 已是新直链,hls.js detach 只在 src 仍是自己的 blob 时才清空,与 hls→hls 同理)
@@ -31600,6 +33707,7 @@
                         const h = dp && dp.plugins && dp.plugins.hls;
                         if (!h || h._offErrHooked || !window.Hls || !Hls.Events) return;
                         h._offErrHooked = true;
+                        try { dgPlayerCtl.hookHls(h); } catch (e) { }   // 🎛️ 线路信息:记下这个实例的视频编码、拉到的分片(估码率 / 网速)
                         // 🚨 零分片清单 = 死源(实测:某资源站返回 `#EXTM3U…#EXT-X-ENDLIST` 中间一个 EXTINF 都没有)。
                         //    这种清单【语法完全合法】,hls.js 既不报错也没内容 → 播放器停在 00:00、点播放毫无反应、
                         //    console 一片干净,且因为没有 error 事件,自动换源链根本不会触发 → 好线路被白白晾着,
