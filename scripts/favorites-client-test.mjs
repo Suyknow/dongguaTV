@@ -73,7 +73,9 @@ const FAV_METHODS = ['_favIdOf', '_favWorkSig', '_favIsSync', '_favFind', 'favHa
     // 🔔 推送默认打开 + 软提示
     '_pushAcct', '_pushOffList', '_pushOptedOut', '_pushSetOptOut', '_pushMigrate', '_pushAskLoad', '_pushAskSave', '_pushAskAcct', '_pushAutoOn', '_pushAskEligible',
     '_pushAskCoveredNow', '_pushAskBlocked', '_pushAskQueue', '_pushAskShow', '_pushAskFocusBtn', '_pushAskArm', '_pushAskKey', 'pushAskEnable', 'pushAskLater',
-    'closePushAsk', 'pushUnsubscribe', '_pushUnsubscribeAll', 'togglePush', 'submitRequest', 'loadMyRequests', '_onHistPop', '_pushAskScrollBack', '_histBoot'];
+    'closePushAsk', 'pushUnsubscribe', '_pushUnsubscribeAll', 'togglePush', 'submitRequest', 'loadMyRequests', '_onHistPop', '_pushAskScrollBack', '_histBoot',
+    // 📮 反馈中心(求片 / 播放问题 / 建议):提交和「我的反馈」用到的小工具
+    'openFeedback', 'fbSetKind', '_fbAnonKey', '_fbDevice', '_fbSnapshot', '_fbAuth', '_fbAuthBoth'];
 
 // 历史同步 / 设置拉取的真实方法(opts.realSync:端到端用例里不用桩)
 const SYNC_METHODS = ['syncHistory', 'pullAndMergeHistory', '_doPushHistory', '_histPending', '_histSyncLoad', '_histSyncSave', '_slimHistoryItem',
@@ -108,7 +110,7 @@ function makeVm(opts) {
         pushAsk: { show: false, kind: '', msg: '' }, isTVMode: false, frameShare: { show: false }, showRequestModal: false, showSettingsModal: false,
         // 📚 片单挂在收藏启动 / popstate 上的两个钩子:这里只测收藏,片单另有 scripts/playlists-test.mjs
         _plBoot() { }, _plOnPop() { return false; }, _plRefreshMaybe() { }, plPage: { open: false },
-        _slOnPop() { return false; },   // 🎞️「短剧」分类页的 popstate 钩子(这里没开分类页)
+        _slOnPop() { return false; }, _hsOnPop() { return false; }, hotSq: { open: false },   // 🎞️「短剧」分类页的 popstate 钩子(这里没开分类页)
         showInfoModal: false, showSharePanel: false, showOfflinePanel: false, userBanned: false, previewLocked: false,
         _favBooted: opts.booted !== false,
         showMiniToast: m => toasts.push(m),
@@ -1013,7 +1015,7 @@ await T(async () => {
             showDetail: false, currentGroup: null, currentSource: null, episodeList: [], currentUrl: '', previewLocked: false, deepLinkLoading: false,
             isTestingSources: false, deepLinkSourceCount: 0, offlineList: [], groupedList: [], introBtn: { show: false }, _liveOpenSeq: 0,
             watchHistory: [], searched: false, keyword: '', rawList: [], loading: false, isTVMode: false, refreshingEpisodes: false, showOfflinePanel: false,
-            liveChannelId: null, liveTesting: false, _liveActive: false, browse: { open: false }, plPage: { open: false },
+            liveChannelId: null, liveTesting: false, _liveActive: false, browse: { open: false }, plPage: { open: false }, hotSq: { open: false },
             $nextTick(f) { if (f) f(); return Promise.resolve(); },
             handleImgError() { }, _introRenderBtn() { }, _openOfflineContext() { }, releaseWakeLock() { }, syncShareUrl() { },
         };

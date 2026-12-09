@@ -360,8 +360,8 @@
     <link href="libs/css/bootstrap.min.css" rel="stylesheet">
     <!-- Font Awesome 只引主站用到的子集(完整版 147KB 字体 + 100KB 样式表太大);页面加了新图标要跑 node scripts/build-fa-subset.mjs,它会一起改这里和 sw.js 的 ?v= -->
     <!-- 图标字体跟 HTML 一起开始下,不用等样式表到了、Vue 挂载后才发现要它;href 要和 fa-sub.css 里 @font-face 的地址一字不差(含 ?v=),不然会下两遍 -->
-    <link rel="preload" href="libs/webfonts/fa-solid-sub.woff2?v=7836e9e7" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="libs/css/fa-sub.css?v=6d43ce9e">
+    <link rel="preload" href="libs/webfonts/fa-solid-sub.woff2?v=addbbf9c" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="libs/css/fa-sub.css?v=d36c1942">
 
     <!-- 非关键 CSS (延迟加载) -->
     <link href="libs/css/animate.min.css" rel="stylesheet" media="print" onload="this.media='all'">
@@ -1602,6 +1602,79 @@
         .req-dl { color: var(--success); font-size: 13px; text-decoration: none; }
         .req-dl:hover { text-decoration: underline; }
         .req-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+        /* 📣 反馈中心(求片弹窗扩出来的):类型大按钮 / 类型标签 / 播放问题的几种 / 自动带上的播放信息 / 「我的反馈」里的类型小标 */
+        .rb-processing { background: rgba(var(--accent-rgb), 0.18); color: var(--accent); }
+        /* 播放页(.detail-overlay 也是 9999、在后面)上也能打开:和「加到片单」弹窗同一层 */
+        .info-modal-overlay.fb-overlay { z-index: 10010; }
+        .req-empty { color: var(--text-8); font-size: 13px; padding: 6px 0 2px; }
+        .fb-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+        .fb-pick-btn {
+            display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+            padding: 14px 12px; border-radius: calc(12px * var(--radius-k)); cursor: pointer;
+            background: rgba(var(--fg-rgb), 0.05); border: 1px solid rgba(var(--fg-rgb), 0.1); color: var(--text-2);
+            transition: background .15s, border-color .15s;
+        }
+        .fb-pick-btn:hover, .fb-pick-btn:focus-visible { background: rgba(var(--accent-rgb), 0.12); border-color: rgba(var(--accent-rgb), 0.5); }
+        .fb-pick-btn i { font-size: 20px; color: var(--accent); margin-bottom: 2px; }
+        .fb-pick-btn b { font-size: 15px; color: var(--text-1); }
+        .fb-pick-btn span { font-size: 12px; color: var(--text-7); line-height: 1.45; }
+        @media (max-width: 480px) {
+            .fb-pick { grid-template-columns: 1fr; gap: 8px; }
+            .fb-pick-btn { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; row-gap: 2px; padding: 12px; }
+            .fb-pick-btn i { grid-row: span 2; align-self: center; margin: 0; }
+        }
+        .fb-kinds { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+        .fb-kinds button {
+            flex: 1 1 0; min-width: 0; white-space: nowrap; padding: 8px 6px; font-size: 13px; cursor: pointer;
+            border-radius: calc(20px * var(--radius-k)); background: rgba(var(--fg-rgb), 0.05); border: 1px solid rgba(var(--fg-rgb), 0.1); color: var(--text-5);
+        }
+        .fb-kinds button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+        .fb-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+        .fb-cats button {
+            padding: 7px 12px; font-size: 13px; cursor: pointer; border-radius: calc(16px * var(--radius-k));
+            background: rgba(var(--fg-rgb), 0.05); border: 1px solid rgba(var(--fg-rgb), 0.12); color: var(--text-3);
+        }
+        .fb-cats button.on { background: rgba(var(--accent-rgb), 0.16); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+        .fb-ctx { background: rgba(var(--fg-rgb), 0.04); border: 1px dashed rgba(var(--fg-rgb), 0.16); border-radius: calc(10px * var(--radius-k)); padding: 10px 12px; }
+        .fb-ctx-t { color: var(--text-2); font-size: 14px; font-weight: 600; }
+        .fb-ctx-t i { color: var(--accent); margin-right: 4px; }
+        .fb-ctx-m { color: var(--text-6); font-size: 12px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+        .fb-ctx-n { color: var(--text-8); font-size: 11.5px; margin-top: 6px; line-height: 1.5; }
+        .fb-anon-hint { margin: -4px 0 12px; }
+        .fb-anon-hint i { color: var(--text-8); margin-right: 4px; }
+        .fb-tag { flex: none; font-size: 11px; padding: 1px 7px; border-radius: calc(6px * var(--radius-k)); background: rgba(var(--fg-rgb), 0.08); color: var(--text-6); }
+        .fb-tag.fk-playback { background: rgba(var(--accent-rgb), 0.14); color: var(--accent); }
+        .fb-tag.fk-other { background: rgba(var(--warn-rgb), 0.15); color: var(--warn-soft); }
+        .req-row .req-badge { margin-left: auto; flex: none; }
+        .req-row .req-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .fb-note { white-space: pre-wrap; word-break: break-word; }
+        .fb-reply { color: var(--text-4); }
+        /* 📣 首页右下角「反馈」:和 APP / ⚙️ 同一列、同一个样子的圆按钮,在⚙️正上面一格(位置见 .btn-app 那一段) */
+        .btn-feedback {
+            position: fixed; bottom: 104px; right: 40px; width: 50px; height: 50px; z-index: 1000;
+            display: flex; align-items: center; justify-content: center; padding: 0;
+            font-size: 13px; font-weight: 800; letter-spacing: 0.5px; cursor: pointer;
+            border-radius: 50%; border: 1px solid rgba(var(--fg-rgb), 0.14);
+            background: rgba(var(--glass-2-rgb), 0.92); color: var(--text-1);
+            box-shadow: 0 10px 20px rgba(var(--shadow-rgb), 0.4);
+            transition: transform 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), background 0.2s, color 0.2s;
+        }
+        .btn-feedback:hover { transform: scale(1.08); background: var(--accent); color: var(--on-accent); }
+        .btn-feedback:focus-visible { outline: 3px solid rgba(var(--fg-rgb), 0.6); outline-offset: 2px; }
+        @media (max-width: 768px) {
+            .btn-feedback { right: 16px; bottom: 76px; width: 44px; height: 44px; font-size: 12px; }
+        }
+        /* 📣 播放页「反馈」:手机上标题那一排按钮放不下第五个圆按钮 → 那里藏掉,改成「正在播放」下面一行小字链接(齿轮菜单里的「反馈问题」照旧) */
+        .fb-mob-link { display: none; }
+        @media (max-width: 768px) {
+            body:not(.tv-mode) .video-header .btn-cast.btn-fb { display: none !important; }
+            body:not(.tv-mode) .fb-mob-link {
+                display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; padding: 2px 0;
+                background: none; border: none; color: var(--text-7); font-size: 12.5px; cursor: pointer;
+            }
+            body:not(.tv-mode) .fb-mob-link i { font-size: 12px; }
+            body:not(.tv-mode) .fb-mob-link:hover, body:not(.tv-mode) .fb-mob-link:focus-visible { color: var(--accent); }
+        }
 
         /* 被封禁锁屏 */
         .ban-lock {
@@ -2778,12 +2851,16 @@
         }
         .btn-app:hover { transform: scale(1.08); background: var(--accent); color: var(--on-accent); text-decoration: none; }
         .btn-app:focus-visible { outline: 3px solid rgba(var(--fg-rgb), 0.6); outline-offset: 2px; }
-        .btn-app + .btn-top { bottom: 168px; }
+        /* 右下角一列,从下往上:⚙️ → 反馈 → APP → 返回顶部。页面里按 反馈、APP、返回顶部、⚙️ 的顺序排,
+           前面有哪个(~)后面的就往上挪一格;站长关了反馈 / 没开下载页 / 在 App 里时少的那格自动收掉 */
+        .btn-feedback ~ .btn-app, .btn-app ~ .btn-top, .btn-feedback ~ .btn-top { bottom: 168px; }
+        .btn-feedback ~ .btn-app ~ .btn-top { bottom: 232px; }
         @media (max-width: 768px) {
             .btn-settings { right: 16px; bottom: 20px; width: 44px; height: 44px; font-size: 18px; }
             .btn-top { right: 16px; bottom: 76px; width: 44px; height: 44px; font-size: 18px; }
             .btn-app { right: 16px; bottom: 76px; width: 44px; height: 44px; font-size: 12px; }
-            .btn-app + .btn-top { bottom: 132px; }
+            .btn-feedback ~ .btn-app, .btn-app ~ .btn-top, .btn-feedback ~ .btn-top { bottom: 132px; }
+            .btn-feedback ~ .btn-app ~ .btn-top { bottom: 188px; }
         }
 
 
@@ -4286,6 +4363,30 @@
             .pl-title { font-size: 22px; }
             .pl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; }
         }
+        /* 🔥 热门片单:首页那排主题标签(同短剧分类页的 .sl-tabs,小一号;要盖在 .hot-row 往上借的留白上面,不然点不到)/「全部片单」卡 / 片单广场 / 投稿 */
+        .hp-tags { position: relative; z-index: 20; margin: -10px 0 0; padding: 0 10px 2px; }
+        .hp-tags button, .hp-sub-tags button { height: 30px; padding: 0 12px; font-size: 13px; }
+        .hp-tags.home-skel button { min-width: 58px; border-color: transparent; background: rgba(var(--fg-rgb), .06); color: transparent; pointer-events: none; }
+        .hp-more-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(var(--fg-rgb), .05); color: var(--text-5); font-size: 14px; }
+        .hp-more-box i { color: var(--accent); font-size: 30px; }
+        .hp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 14px; }
+        .hp-grid .pl-card { width: auto; min-width: 0; }
+        .hp-sq-tip { margin-top: 28px; }
+        .hp-sub { max-width: 640px; margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(var(--fg-rgb), .12); border-radius: calc(10px * var(--radius-k)); background: rgba(var(--fg-rgb), .04); }
+        .hp-sub.bare { padding: 0; border: 0; background: none; }
+        .hp-sub-st { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 14px; font-weight: 600; }
+        .hp-sub-st i { color: var(--accent); }
+        .hp-sub-st.st-pending i { color: var(--accent-warm); }
+        .hp-sub-st.st-approved i { color: var(--pl-on); }
+        .hp-sub-st.st-rejected i, .hp-sub-st.st-removed i { color: var(--danger-soft); }
+        .hp-sub-note { margin: 6px 0 10px; color: var(--text-6); font-size: 13px; line-height: 1.6; word-break: break-word; }
+        .hp-sub-t { margin: 12px 0 8px; color: var(--text-5); font-size: 13px; }
+        .hp-sub-tags { flex-wrap: wrap; overflow: visible; }
+        .hp-sub-err { margin: 8px 0; color: var(--danger-soft); font-size: 13px; }
+        .hp-sub .pl-tip { margin: 6px 0 10px; }
+        @media (max-width: 600px) {
+            .hp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; }
+        }
         /* 加到片单弹窗:桌面居中,手机贴底 */
         .pl-sheet-overlay { position: fixed; inset: 0; z-index: 10010; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
         html[data-tone="light"] .pl-sheet-overlay { background: rgba(20, 20, 30, .45); }
@@ -4388,6 +4489,7 @@
         body.detail-covered #app > .navbar-custom,
         body.detail-covered #app > .btn-top,
         body.detail-covered #app > .btn-settings,
+        body.detail-covered #app > .btn-feedback,
         body.detail-covered #app > .btn-app,
         body.detail-covered #app > #heroCarousel,
         body.detail-covered #app > .search-section,
@@ -7124,7 +7226,7 @@
         html[data-style="magazine"] .catdir-card-title { font-family: var(--mag-serif); font-size: 19px; }
 
         /* ── 右下角悬浮按钮:方块、细线,不转圈 ── */
-        html[data-style="magazine"] .btn-app,
+        html[data-style="magazine"] .btn-app, html[data-style="magazine"] .btn-feedback,
         html[data-style="magazine"] .btn-settings { border-radius: 0; background: var(--bg); border: 1px solid var(--text-1); box-shadow: none; }
         html[data-style="magazine"] .btn-settings:hover { transform: none; background: var(--inv-bg); color: var(--inv-fg); }
         html[data-style="magazine"] .btn-top { border-radius: 0; background: var(--accent); box-shadow: none; }
@@ -7743,10 +7845,10 @@
         html[data-style="mono"] .browse-card:focus .poster-wrap { outline: 3px solid var(--text-1); outline-offset: 3px; }
         html[data-style="mono"] .scroll-btn { background: var(--bg); border: 1px solid var(--text-1); opacity: 0.85; }
         html[data-style="mono"] .scroll-btn:hover { background: var(--text-1); color: var(--bg); opacity: 1; transform: translateY(-50%); }
-        html[data-style="mono"] .btn-top, html[data-style="mono"] .btn-settings, html[data-style="mono"] .btn-app { border-radius: 0; }
+        html[data-style="mono"] .btn-top, html[data-style="mono"] .btn-settings, html[data-style="mono"] .btn-app, html[data-style="mono"] .btn-feedback { border-radius: 0; }
         html[data-style="mono"] .btn-top { background: var(--text-1); color: var(--bg); }
         html[data-style="mono"] .btn-top:hover { transform: none; }
-        html[data-style="mono"] .btn-settings, html[data-style="mono"] .btn-app { background: var(--bg); border-color: var(--text-1); }
+        html[data-style="mono"] .btn-settings, html[data-style="mono"] .btn-app, html[data-style="mono"] .btn-feedback { background: var(--bg); border-color: var(--text-1); }
         html[data-style="mono"] .btn-settings:hover { background: var(--text-1); color: var(--bg); transform: none; }
         html[data-style="mono"] .expand-toggle { background: transparent; }
 
@@ -9119,17 +9221,18 @@
         html #dplayer .mobile-play-overlay::before { display: none !important; }
         html #dplayer .desktop-play-overlay i,
         html #dplayer .mobile-play-overlay i { display: none !important; }
+        /* 三角形的光学居中:几何上居中会显得偏左,所以要往右挪一点,但挪到重心居中又显得偏右(圆角尖头更轻)。
+           取两者中间:三角形外框中心比圆心靠右 1/12 宽 —— 直接画在图标里(比 24 格中心靠右 1.1 格),不再另加 margin-left。 */
         html #dplayer .desktop-play-overlay::after,
         html #dplayer .mobile-play-overlay::after {
             content: '';
             width: 34px;
             height: 34px;
-            margin-left: 4px;
             background: var(--pl-big-ink);
-            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.2 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L8.72 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
-            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7.2 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L8.72 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
+            -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.4 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L7.92 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.4 4.6v14.8a1 1 0 0 0 1.52.85l11.9-7.4a1 1 0 0 0 0-1.7L7.92 3.75a1 1 0 0 0-1.52.85z'/%3E%3C/svg%3E") center / contain no-repeat;
         }
-        html #dplayer .mobile-play-overlay::after { width: 28px; height: 28px; margin-left: 3px; }
+        html #dplayer .mobile-play-overlay::after { width: 28px; height: 28px; }
         html #dplayer .desktop-play-overlay.pause-state::after,
         html #dplayer .mobile-play-overlay.pause-state::after {
             margin-left: 0;
@@ -9623,8 +9726,11 @@
             <button type="button" class="nav-shorts" :class="{ 'nav-shorts-mini': pastCompactThreshold }" @click="openShorts()" title="刷短剧" aria-label="刷短剧"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>刷短剧</span></button>
         </nav>
 
-        <!-- 📱 下载 App(右下角,在⚙️设置上面;返回顶部按钮出现时再往上叠一格)。站点开了下载页(/api/config 的 app_download)
-             才有;已经在 App 里、旧 TV 模式里不显示。必须紧挨在 .btn-top 前面:.btn-app + .btn-top 靠它把返回顶部往上挪 -->
+        <!-- 📣 反馈(右下角那一列,⚙️正上面一格):求片 / 播放问题 / 其他建议,没登录也能点;站长没配 ADMIN_TOKEN(requestsEnabled 假)、
+             后台关了反馈中心(feedbackOn 假)、旧 TV 模式不显示。要排在 APP / 返回顶部 / ⚙️ 前面:后面的靠 .btn-feedback ~ 往上挪一格 -->
+        <button v-if="requestsEnabled && feedbackOn && !isTVMode" type="button" class="btn-feedback" @click="openFeedback('')" title="问题反馈 / 求片" aria-label="问题反馈或求片">反馈</button>
+        <!-- 📱 下载 App(右下角那一列,在⚙️ / 反馈上面;返回顶部按钮出现时再往上叠一格)。站点开了下载页(/api/config 的 app_download)
+             才有;已经在 App 里、旧 TV 模式里不显示。要排在 .btn-top 前面:.btn-app ~ .btn-top 靠它把返回顶部往上挪 -->
         <a v-if="appDl && !isNativeApp && !isTVMode" class="btn-app" href="/app" target="_blank" rel="noopener" title="下载安卓 App(手机 / 电视盒子)" aria-label="下载安卓 App">APP</a>
         <!-- Back to Top Button -->
         <button type="button" class="btn-top" @click="scrollToTop" title="返回顶部" aria-label="返回顶部">
@@ -9774,6 +9880,15 @@
                     <ol class="mag-list mag-list-wide">
                         <li v-for="(it, i) in popularShown.slice(0, 10)" :key="'mp-' + it.title" @click="autoSearch(it.name)">
                             <span class="mag-list-n">{{ i + 1 }}</span><span class="mag-list-t">{{ it.name }}</span><span class="mag-list-m">{{ it.year || '' }}</span>
+                        </li>
+                    </ol>
+                </section>
+                <!-- 热门片单:目录 -->
+                <section v-else-if="b.k === 'hotlists'" :id="'mag-' + b.id" class="mag-sec">
+                    <h3 class="mag-sec-h"><span>热门片单</span><small>站长和网友整理的主题片单</small></h3>
+                    <ol class="mag-list mag-list-wide">
+                        <li v-for="(l, i) in hotPl.lists.slice(0, 10)" :key="'mh-' + l.id" @click="openPlaylist(l.id)">
+                            <span class="mag-list-n">{{ i + 1 }}</span><span class="mag-list-t">{{ l.name }}</span><span class="mag-list-m">{{ l.n }} 部</span>
                         </li>
                     </ol>
                 </section>
@@ -9998,6 +10113,58 @@
                     </div>
                     <button class="scroll-btn right" v-show="plCanScrollRight" @click="scrollRowBy('plRow', 1)"
                         aria-label="向右滚动片单"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                </div>
+            </div>
+
+            <!-- 🔥 热门片单:站长整理 + 网友投稿审核过的主题片单(拼图封面同「我的片单」)。上面一排标签按主题筛;最后一张「全部片单」进片单广场 -->
+            <div v-else-if="k === 'hotlists'" class="section-container home-sec animate__animated animate__fadeInUp"
+                :class="{ 'home-first': bi === 0, 'home-wait': !hotPl.lists.length }" :aria-busy="hotPl.lists.length ? null : 'true'">
+                <div class="section-header" style="display: flex; align-items: center;">
+                    <div class="section-line" style="background: linear-gradient(135deg, #ff9966, #ff5e62);"></div>
+                    <div class="section-title"><i class="fas fa-fire"></i> 热门片单</div>
+                    <button type="button" class="expand-toggle row-all" style="margin-left: auto;" @click="openHotSquare(hotPl.tag)"
+                        aria-label="片单广场：全部热门片单">全部 <i class="fas fa-chevron-right" aria-hidden="true"></i></button>
+                </div>
+                <div v-if="hotPlTags.length > 1" class="sl-tabs hp-tags" role="group" aria-label="按主题筛片单">
+                    <button type="button" :class="{ on: !hotPl.tag }" :aria-pressed="hotPl.tag ? 'false' : 'true'" @click="hotPlPick('')">全部</button>
+                    <button v-for="t in hotPlTags" :key="'hpt-' + t.k" type="button" :class="{ on: hotPl.tag === t.k }"
+                        :aria-pressed="hotPl.tag === t.k ? 'true' : 'false'" @click="hotPlPick(t.k)">{{ t.l }}</button>
+                </div>
+                <div v-else-if="!hotPl.lists.length" class="sl-tabs hp-tags home-skel" aria-hidden="true">
+                    <button v-for="i in 6" :key="'hpts' + i" type="button" tabindex="-1">&nbsp;</button>
+                </div>
+                <div class="scroll-container">
+                    <button class="scroll-btn left" v-show="hotPlCanScrollLeft" @click="scrollRowBy('hotPlRow', -1)"
+                        aria-label="向左滚动热门片单"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
+                    <div class="hot-row" ref="hotPlRow" @scroll="onFavPopRowScroll('hotPlRow', 'hotPl')">
+                        <div class="pl-card" v-for="l in hotPlRow" :key="'hp-' + l.id" :tabindex="isTVMode ? 0 : null"
+                            @click="openPlaylist(l.id)" @keydown.enter.prevent="openPlaylist(l.id)">
+                            <div class="pl-collage" :class="'n' + l.covers.length">
+                                <img v-for="(p, i) in l.covers" :key="i + p" :src="getPosterUrl(p)" alt="" loading="lazy" decoding="async"
+                                    @error="$event.target.style.visibility = 'hidden'">
+                                <div v-if="!l.covers.length" class="pl-collage-empty"><i class="fas fa-fire" aria-hidden="true"></i></div>
+                                <span class="pl-count">{{ l.n }} 部</span>
+                            </div>
+                            <div class="movie-name">{{ l.name }}</div>
+                            <div class="movie-date" style="font-size: 11px;">{{ hotPlSub(l) }}</div>
+                        </div>
+                        <div v-if="hotPl.lists.length" class="pl-card hp-more" :tabindex="isTVMode ? 0 : null"
+                            @click="openHotSquare(hotPl.tag)" @keydown.enter.prevent="openHotSquare(hotPl.tag)">
+                            <div class="pl-collage hp-more-box"><i class="fas fa-grip" aria-hidden="true"></i><span>全部片单</span></div>
+                            <div class="movie-name">片单广场</div>
+                            <div class="movie-date" style="font-size: 11px;">{{ hotPl.lists.length }} 个片单</div>
+                        </div>
+                        <!-- 🧱 还没拉到(见 homeWait):同样大小的空卡占位 -->
+                        <template v-if="!hotPl.lists.length">
+                            <div class="pl-card home-skel-card" v-for="i in 8" :key="'hp-sk' + i" aria-hidden="true">
+                                <div class="pl-collage"></div>
+                                <div class="movie-name">&nbsp;</div>
+                                <div class="movie-date" style="font-size: 11px;">&nbsp;</div>
+                            </div>
+                        </template>
+                    </div>
+                    <button class="scroll-btn right" v-show="hotPlCanScrollRight" @click="scrollRowBy('hotPlRow', 1)"
+                        aria-label="向右滚动热门片单"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                 </div>
             </div>
 
@@ -10592,6 +10759,50 @@
             </button>
         </div>
 
+        <!-- 🔥 片单广场(整屏;首页「热门片单」的「全部」/ 最后一张卡进来):按主题筛、按 站长推荐 / 最新 / 最多人看 排;
+             点一个 = 片单页(放在片单页前面:同是 9000 层,片单页叠在它上面) -->
+        <div class="pl-page hp-sq" v-if="hotSq.open" v-show="!searched" ref="hotSqEl" role="dialog" aria-modal="true" aria-label="片单广场">
+            <div class="pl-wrap">
+                <div class="pl-top">
+                    <button type="button" ref="hotSqBack" class="btn btn-outline-secondary rounded-pill px-3 px-md-4 py-2 pl-back"
+                        @click="closeHotSquare()" aria-label="返回首页">
+                        <i class="fas fa-arrow-left me-0 me-md-2" aria-hidden="true"></i><span class="d-none d-md-inline">返回首页</span>
+                    </button>
+                    <div class="sl-heading">
+                        <h2 class="sl-title">片单广场</h2>
+                        <div class="sl-sub">站长整理和网友投稿的主题片单 · {{ hotPl.lists.length }} 个</div>
+                    </div>
+                </div>
+                <div class="sl-tabs" role="group" aria-label="按主题筛片单">
+                    <button type="button" :class="{ on: !hotSq.tag }" :aria-pressed="hotSq.tag ? 'false' : 'true'" @click="hotSq.tag = ''">全部<small>{{ hotPl.lists.length }}</small></button>
+                    <button v-for="t in hotPlTags" :key="'hsq-' + t.k" type="button" :class="{ on: hotSq.tag === t.k }"
+                        :aria-pressed="hotSq.tag === t.k ? 'true' : 'false'" @click="hotSq.tag = t.k">{{ t.l }}<small>{{ t.n }}</small></button>
+                </div>
+                <div class="sl-sorts" role="group" aria-label="排序">
+                    <button v-for="s in hotSqSorts" :key="'hss-' + s.k" type="button" :class="{ on: hotSq.sort === s.k }"
+                        :aria-pressed="hotSq.sort === s.k ? 'true' : 'false'" @click="hotSq.sort = s.k">{{ s.l }}</button>
+                </div>
+                <div v-if="hotSqLists.length" class="hp-grid">
+                    <div class="pl-card" v-for="l in hotSqLists" :key="'hsl-' + l.id" :tabindex="isTVMode ? 0 : null"
+                        @click="openPlaylist(l.id)" @keydown.enter.prevent="openPlaylist(l.id)">
+                        <div class="pl-collage" :class="'n' + l.covers.length">
+                            <img v-for="(p, i) in l.covers" :key="i + p" :src="getPosterUrl(p)" alt="" loading="lazy" decoding="async"
+                                @error="$event.target.style.visibility = 'hidden'">
+                            <div v-if="!l.covers.length" class="pl-collage-empty"><i class="fas fa-fire" aria-hidden="true"></i></div>
+                            <span class="pl-count">{{ l.n }} 部</span>
+                        </div>
+                        <div class="movie-name">{{ l.name }}</div>
+                        <div class="movie-date" style="font-size: 11px;">{{ hotPlSub(l) }}</div>
+                    </div>
+                </div>
+                <div v-else class="browse-empty pl-empty">
+                    <i class="fas fa-fire" aria-hidden="true"></i>
+                    <div class="browse-empty-t">{{ hotPl.lists.length ? '这个主题还没有片单' : '还没有片单' }}</div>
+                </div>
+                <div v-if="hotPl.submit && plCanShare" class="pl-tip hp-sq-tip">想把自己的片单放到这里？在首页「我的片单」里打开一个片单，点「投稿到热门片单」，站长审核通过后大家都能看到</div>
+            </div>
+        </div>
+
         <!-- 📚 片单页(整屏盖住首页):首页「我的片单」/ 分享链接 ?list= 进来。点片子 = 按片名搜索,搜索结果页返回回到这里;
              自己的能改名 / 设公开 / 复制链接 / 删;别人分享的只读,能「存到我的片单」 -->
         <div class="pl-page" v-if="plPage.open" v-show="!searched" ref="plPageEl" role="dialog" aria-modal="true" :aria-label="plCur ? plCur.name : '片单'">
@@ -10601,13 +10812,14 @@
                         @click="closePlaylist()" aria-label="返回首页">
                         <i class="fas fa-arrow-left me-0 me-md-2" aria-hidden="true"></i><span class="d-none d-md-inline">返回首页</span>
                     </button>
-                    <span class="pl-top-label"><i class="fas fa-rectangle-list" aria-hidden="true"></i> {{ plCurMine ? '我的片单' : '分享的片单' }}</span>
+                    <span class="pl-top-label"><i :class="['fas', plIsHot ? 'fa-fire' : 'fa-rectangle-list']" aria-hidden="true"></i> {{ plIsHot ? '热门片单' : (plCurMine ? '我的片单' : '分享的片单') }}</span>
                 </div>
                 <div v-if="plCur" class="pl-head">
                     <template v-if="!plPage.editing">
                         <h2 class="pl-title">{{ plCur.name }}</h2>
                         <p v-if="plCur.desc" class="pl-desc">{{ plCur.desc }}</p>
-                        <div class="pl-meta">{{ plCur.items.length }} 部<span v-if="plCurMine"> · {{ plCur.pub ? '公开（有链接的人都能看）' : '仅自己可见' }}</span></div>
+                        <div class="pl-meta">{{ plCur.items.length }} 部<span v-if="plCurMine"> · {{ plCur.pub ? '公开（有链接的人都能看）' : '仅自己可见' }}</span><span
+                            v-if="plPage.hot"> · {{ plPage.hot.by === 'user' ? '网友投稿' : '站长整理' }}{{ hotTagText(plPage.hot.tags) ? ' · ' + hotTagText(plPage.hot.tags) : '' }}</span></div>
                         <div v-if="plCurMine" class="pl-actions">
                             <button type="button" class="pl-btn" @click="plEditStart"><i class="fas fa-pen" aria-hidden="true"></i> 编辑</button>
                             <button v-if="plCanShare" type="button" class="pl-btn" :class="{ on: plCur.pub }" :disabled="plBusy" @click="plTogglePub"
@@ -10617,8 +10829,39 @@
                         </div>
                         <div v-else class="pl-actions">
                             <button type="button" class="pl-btn pri" :disabled="plBusy" @click="plSaveShared"><i class="fas fa-folder-plus" aria-hidden="true"></i> 存到我的片单</button>
+                            <button v-if="plPage.hot" type="button" class="pl-btn" @click="plCopyLink"><i class="fas fa-link" aria-hidden="true"></i> 复制链接</button>
                         </div>
                         <div v-if="plCurMine && !plCanShare" class="pl-tip">{{ plEnabled ? '片单只存在这台设备上，登录同步账号后可以跨设备同步、分享给别人' : '片单只存在这台设备上' }}</div>
+                        <!-- 🔥 投稿到热门片单(自己的片单 + 同步账号 + 站长开了投稿):投的是现在这一版,审核通过后首页「热门片单」大家都能看到 -->
+                        <div v-if="plCurMine && plCanShare && hotPl.submit" class="hp-sub" :class="{ bare: !hotSubCur && !hotSub.open }">
+                            <template v-if="hotSubCur && !hotSub.open">
+                                <div class="hp-sub-st" :class="'st-' + hotSubCur.status">
+                                    <i :class="['fas', hotSubIcon(hotSubCur.status)]" aria-hidden="true"></i> {{ hotSubLabel(hotSubCur.status) }}
+                                </div>
+                                <div class="hp-sub-note">{{ hotSubNote(hotSubCur) }}</div>
+                                <div v-if="hotSub.err" class="hp-sub-err">{{ hotSub.err }}</div>
+                                <div class="pl-actions">
+                                    <button v-if="hotSubCur.status === 'approved'" type="button" class="pl-btn pri" @click="openPlaylist(hotSubCur.id)"><i class="fas fa-fire" aria-hidden="true"></i> 去看看</button>
+                                    <button v-if="hotSubCur.status !== 'pending'" type="button" class="pl-btn" :disabled="hotSub.busy" @click="hotSubStart"><i class="fas fa-paper-plane" aria-hidden="true"></i> {{ hotSubCur.status === 'approved' ? '更新投稿' : '改好了，重新投稿' }}</button>
+                                    <button type="button" class="pl-btn danger" :disabled="hotSub.busy" @click="hotSubWithdraw"><i class="fas fa-rotate-left" aria-hidden="true"></i> {{ hotSub.confirmW ? '再点一次确认' : hotSubWithdrawText(hotSubCur.status) }}</button>
+                                </div>
+                            </template>
+                            <button v-else-if="!hotSub.open" type="button" class="pl-btn" @click="hotSubStart"><i class="fas fa-paper-plane" aria-hidden="true"></i> 投稿到热门片单</button>
+                            <form v-else class="hp-sub-form" @submit.prevent="hotSubSend">
+                                <div class="hp-sub-st"><i class="fas fa-paper-plane" aria-hidden="true"></i> {{ hotSubCur ? '更新投稿' : '投稿到热门片单' }}</div>
+                                <div class="hp-sub-t">选 1~3 个主题（可以不选）</div>
+                                <div class="sl-tabs hp-sub-tags" role="group" aria-label="片单主题">
+                                    <button v-for="t in hotPl.tags" :key="'hst-' + t.k" type="button" :class="{ on: hotSub.tags.includes(t.k) }"
+                                        :aria-pressed="hotSub.tags.includes(t.k) ? 'true' : 'false'" @click="hotSubTag(t.k)">{{ t.l }}</button>
+                                </div>
+                                <div class="pl-tip">至少 5 部才能投稿。投的是片单现在的样子，之后再改要重新投稿才会更新{{ hotSubCur && hotSubCur.status === 'approved' ? '（重新审核期间先从热门片单撤下）' : '' }}。审核通过后，所有人都能在首页「热门片单」看到片单名、介绍和片子，看不到是谁投的。</div>
+                                <div v-if="hotSub.err" class="hp-sub-err">{{ hotSub.err }}</div>
+                                <div class="pl-actions">
+                                    <button type="submit" class="pl-btn pri" :disabled="hotSub.busy || hotSubNeed > 0">{{ hotSubNeed > 0 ? '还差 ' + hotSubNeed + ' 部' : (hotSub.confirm ? '确认提交审核' : '提交审核') }}</button>
+                                    <button type="button" class="pl-btn" @click="hotSubCancel">取消</button>
+                                </div>
+                            </form>
+                        </div>
                     </template>
                     <form v-else class="pl-edit" @submit.prevent="plEditSave">
                         <input ref="plEditName" v-model="plPage.name" maxlength="40" class="pl-input" placeholder="片单名字" aria-label="片单名字">
@@ -10924,12 +11167,13 @@
                         </div>
                     </div>
 
-                    <!-- 求片入口（站长配了 ADMIN_TOKEN 才显示）-->
+                    <!-- 反馈 / 求片入口（站长配了 ADMIN_TOKEN 才显示）-->
                     <button v-if="requestsEnabled" type="button" class="set-row is-link"
-                        @click="showSettingsModal = false; openRequestModal('')">
+                        @click="showSettingsModal = false; openFeedback('')">
                         <span>
-                            <span class="set-title"><i class="fas fa-paper-plane" aria-hidden="true"></i>求片 / 我的求片</span>
-                            <span class="set-desc">站内没有想看的剧？提交求片，站长会贴链接</span>
+                            <span v-if="feedbackOn" class="set-title"><i class="fas fa-comment-dots" aria-hidden="true"></i>反馈 / 求片 / 我的反馈</span>
+                            <span v-else class="set-title"><i class="fas fa-paper-plane" aria-hidden="true"></i>求片 / 我的求片</span>
+                            <span class="set-desc">{{ feedbackOn ? '播放有问题、站内没有想看的片、有什么建议都可以告诉我们' : '站内没有想看的剧？提交求片，站长会贴链接' }}</span>
                         </span>
                         <i class="fas fa-chevron-right" style="color: var(--text-10);" aria-hidden="true"></i>
                     </button>
@@ -10989,21 +11233,48 @@
         </div>
 
         <!-- ★★★ TMDb 电影详情弹窗 ★★★ -->
-        <!-- 📮 求片弹窗 -->
-        <div class="info-modal-overlay" v-if="showRequestModal" @click.self="showRequestModal = false">
-            <div class="info-modal req-modal">
-                <button class="info-modal-close" @click="showRequestModal = false"><i class="fas fa-times"></i></button>
+        <!-- 📣 反馈中心(求片 / 播放问题 / 其他建议,原来的求片弹窗;showRequestModal 这些名字照旧,别处的返回键 / Esc 处理都认它)。
+             先选类型;播放问题自动带上打开时那一刻的播放信息(fbCtx,见 _fbSnapshot),用户只要点一下是什么问题、补一句话。
+             没登录也能交(feedbackAnon:整站登录墙没开):按本机随机键记,回复只在这台设备「我的反馈」里看得到 -->
+        <div class="info-modal-overlay fb-overlay" v-if="showRequestModal" @click.self="showRequestModal = false">
+            <div class="info-modal req-modal" role="dialog" aria-modal="true" aria-labelledby="fb-title">
+                <button class="info-modal-close" @click="showRequestModal = false" aria-label="关闭"><i class="fas fa-times"></i></button>
                 <div class="req-body">
-                    <h3 class="req-h"><i class="fas fa-paper-plane"></i> 求片</h3>
-                    <p class="req-sub">站内没有想看的剧？提交求片，站长处理后会在「我的求片」给出观看 / 下载链接（站内播放、网盘下载或外站均可）。</p>
+                    <template v-if="feedbackOn">
+                        <h3 class="req-h" id="fb-title"><i class="fas fa-comment-dots" aria-hidden="true"></i> 反馈 / 求片</h3>
+                        <p class="req-sub">遇到播放问题、想看的片站内没有、或者有什么建议，都可以在这里告诉我们，处理结果会显示在下面「我的反馈」里。</p>
+                    </template>
+                    <template v-else>
+                        <!-- 站长后台关了反馈中心:跟原来的求片弹窗一样 -->
+                        <h3 class="req-h" id="fb-title"><i class="fas fa-paper-plane" aria-hidden="true"></i> 求片</h3>
+                        <p class="req-sub">站内没有想看的剧？提交求片，站长处理后会在「我的求片」给出观看 / 下载链接（站内播放、网盘下载或外站均可）。</p>
+                    </template>
 
-                    <div v-if="!syncToken" class="req-need-login">
-                        <p>求片需要登录账号。</p>
+                    <div v-if="!syncToken && !feedbackAnon" class="req-need-login">
+                        <p>{{ feedbackOn ? '反馈需要先登录。' : '求片需要登录账号。' }}</p>
                         <button class="btn btn-danger btn-sm" @click="showRequestModal = false; promptLogin && promptLogin()">去登录</button>
                     </div>
 
                     <template v-else>
-                        <div class="req-form">
+                        <!-- 类型:还没选时三个大按钮,选了以后变成一排小标签(随时能换) -->
+                        <div v-if="feedbackOn && !reqKind" class="fb-pick" role="group" aria-label="选择反馈类型">
+                            <button type="button" class="fb-pick-btn" @click="fbSetKind('playback')">
+                                <i class="fas fa-play-circle" aria-hidden="true"></i><b>播放问题</b><span>卡顿、播不了、没声音、广告、弹幕对不上…</span>
+                            </button>
+                            <button type="button" class="fb-pick-btn" @click="fbSetKind('request')">
+                                <i class="fas fa-paper-plane" aria-hidden="true"></i><b>求片</b><span>想看的片站内没有</span>
+                            </button>
+                            <button type="button" class="fb-pick-btn" @click="fbSetKind('other')">
+                                <i class="fas fa-lightbulb" aria-hidden="true"></i><b>其他建议</b><span>功能、界面、别的问题</span>
+                            </button>
+                        </div>
+                        <div v-else-if="feedbackOn" class="fb-kinds" role="tablist" aria-label="反馈类型">
+                            <button v-for="k in fbKinds" :key="k.v" type="button" role="tab" :aria-selected="reqKind === k.v ? 'true' : 'false'"
+                                :class="{ on: reqKind === k.v }" @click="fbSetKind(k.v)"><i :class="k.icon" aria-hidden="true"></i> {{ k.label }}</button>
+                        </div>
+
+                        <!-- 求片 -->
+                        <div v-if="reqKind === 'request'" class="req-form">
                             <input class="req-input" v-model="reqForm.name" placeholder="片名（必填）" maxlength="200">
                             <p class="req-hint"><i class="fas fa-lightbulb"></i> 信息越全，站长越容易准确找到这部片（同名作品很多，建议尽量填写）</p>
                             <input class="req-input" v-model="reqForm.aka" placeholder="外文名 / 又名 / 中英文译名（可选，如 Men at Work / 打工狂想曲）" maxlength="200">
@@ -11018,31 +11289,72 @@
                             </button>
                         </div>
 
-                        <div class="req-sec-title">我的求片</div>
-                        <div v-if="!myRequests.length" class="req-empty">还没有求片记录</div>
+                        <!-- 播放问题 -->
+                        <div v-else-if="reqKind === 'playback'" class="req-form">
+                            <div v-if="fbCtx && fbCtx.title" class="fb-ctx">
+                                <div class="fb-ctx-t"><i class="fas fa-film" aria-hidden="true"></i> {{ fbCtx.title }}<template v-if="fbCtx.ep"> · {{ fbCtx.ep }}</template></div>
+                                <div class="fb-ctx-m">
+                                    <span v-if="fbCtx.line">线路：{{ fbCtx.line }}</span>
+                                    <span v-if="fbCtx.t > 0">看到 {{ fbClock(fbCtx.t) }}</span>
+                                    <span v-if="fbCtx.res">{{ fbCtx.res }}</span>
+                                </div>
+                                <div class="fb-ctx-n">提交时会自动带上这些，还有播放方式、画面和网络情况、浏览器和设备，方便我们复现</div>
+                            </div>
+                            <input v-else class="req-input" v-model="reqForm.name" placeholder="哪部片？（片名，必填）" maxlength="200">
+                            <div class="fb-cats" role="radiogroup" aria-label="遇到了什么问题">
+                                <button v-for="c in fbCats" :key="c.v" type="button" role="radio" :aria-checked="fbCat === c.v ? 'true' : 'false'"
+                                    :class="{ on: fbCat === c.v }" @click="fbCat = c.v">{{ c.label }}</button>
+                            </div>
+                            <textarea class="req-input" v-model="reqForm.note" rows="2" maxlength="500"
+                                placeholder="简单说两句（可选）：比如从第几分钟开始、换了线路有没有用"></textarea>
+                            <button class="btn btn-danger" :disabled="reqSubmitting || !fbCat || !((fbCtx && fbCtx.title) || reqForm.name.trim())" @click="submitRequest">
+                                {{ reqSubmitting ? '提交中…' : (fbCat ? '提交反馈' : '先选一下遇到了什么问题') }}
+                            </button>
+                        </div>
+
+                        <!-- 其他建议 -->
+                        <div v-else-if="reqKind === 'other'" class="req-form">
+                            <textarea class="req-input" v-model="reqForm.note" rows="4" maxlength="500"
+                                placeholder="想说的都可以写在这里：功能建议、界面问题、别的地方不好用…"></textarea>
+                            <button class="btn btn-danger" :disabled="reqSubmitting || reqForm.note.trim().length < 2" @click="submitRequest">
+                                {{ reqSubmitting ? '提交中…' : '提交建议' }}
+                            </button>
+                        </div>
+
+                        <p v-if="!syncToken" class="req-hint fb-anon-hint"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> 没登录也能提交，处理结果只在这台设备上看得到；登录后换手机、电脑也能看。</p>
+
+                        <div class="req-sec-title">{{ feedbackOn ? '我的反馈' : '我的求片' }}</div>
+                        <div v-if="!myRequests.length" class="req-empty">{{ feedbackOn ? '还没有反馈记录' : '还没有求片记录' }}</div>
                         <div v-else class="req-list">
                             <div v-for="r in myRequests" :key="r.id" class="req-item">
                                 <div class="req-row">
-                                    <span class="req-name">{{ r.name }}</span>
-                                    <span class="req-badge" :class="'rb-' + r.status">{{ reqStatusText(r.status) }}</span>
+                                    <span class="fb-tag" :class="'fk-' + (r.kind || 'request')">{{ fbKindText(r.kind) }}</span>
+                                    <span class="req-name">{{ r.kind === 'other' ? '建议' : r.name }}</span>
+                                    <span class="req-badge" :class="'rb-' + r.status">{{ reqStatusText(r.status, r.kind) }}</span>
                                 </div>
-                                <div v-if="r.aka || r.year || r.cast_info" class="req-meta">
+                                <div v-if="r.kind === 'playback' && (r.category || fbEpOf(r))" class="req-meta">
+                                    <span v-if="r.category">{{ fbCatText(r.category) }}</span><span v-if="fbEpOf(r)">{{ fbEpOf(r) }}</span>
+                                </div>
+                                <div v-if="(r.kind || 'request') === 'request' && (r.aka || r.year || r.cast_info)" class="req-meta">
                                     <span v-if="r.year">{{ r.year }}</span><span v-if="r.aka">《{{ r.aka }}》</span><span v-if="r.cast_info">{{ r.cast_info }}</span>
                                 </div>
-                                <div v-if="r.note" class="req-note">{{ r.note }}</div>
+                                <div v-if="r.note" class="req-note fb-note">{{ r.note }}</div>
                                 <div v-if="r.status === 'fulfilled' && r.fulfill_link" class="req-fulfill">
-                                    <a :href="safeLink(r.fulfill_link)" target="_blank" rel="noopener" class="req-dl"><i class="fas fa-play-circle"></i> 前往观看 / 下载（点此自取）</a>
-                                    <div v-if="r.fulfill_note" class="req-note">{{ r.fulfill_note }}</div>
+                                    <a :href="safeLink(r.fulfill_link)" target="_blank" rel="noopener" class="req-dl"><i class="fas fa-play-circle"></i> {{ (r.kind || 'request') === 'request' ? '前往观看 / 下载（点此自取）' : '打开站长给的链接' }}</a>
+                                    <div v-if="r.fulfill_note" class="req-note fb-reply">站长：{{ r.fulfill_note }}</div>
                                 </div>
-                                <div v-else-if="r.status === 'fulfilled'" class="req-note" style="color:var(--success);"><i class="fas fa-circle-check"></i> {{ r.fulfill_note || '站长已标记为已提供' }}</div>
-                                <div v-else-if="r.status === 'rejected'" class="req-note" style="color:var(--danger-soft);"><i class="fas fa-circle-xmark"></i> {{ r.fulfill_note || '暂时无法提供（可能暂无资源）' }}</div>
+                                <div v-else-if="r.status === 'fulfilled'" class="req-note" style="color:var(--success);"><i class="fas fa-circle-check"></i> {{ r.fulfill_note || ((r.kind || 'request') === 'request' ? '站长已标记为已提供' : '已经处理好了') }}</div>
+                                <div v-else-if="r.status === 'rejected'" class="req-note" style="color:var(--danger-soft);"><i class="fas fa-circle-xmark"></i> {{ r.fulfill_note || ((r.kind || 'request') === 'request' ? '暂时无法提供（可能暂无资源）' : '这个暂时没法处理') }}</div>
                                 <div v-else-if="r.status === 'need_info'" class="req-needinfo">
-                                    <div class="req-note" style="color:var(--warn);"><i class="fas fa-circle-info"></i> {{ r.fulfill_note || '信息不足，无法确定是哪部，请补充更多信息（年份/外文名/导演主演）' }}</div>
+                                    <div class="req-note" style="color:var(--warn);"><i class="fas fa-circle-info"></i> {{ r.fulfill_note || ((r.kind || 'request') === 'request' ? '信息不足，无法确定是哪部，请补充更多信息（年份/外文名/导演主演）' : '站长需要你补充一些信息') }}</div>
                                     <button class="btn btn-outline-warning btn-sm" @click="refillRequest(r)"><i class="fas fa-pen"></i> 补充信息重新提交</button>
                                 </div>
-                                <div v-else-if="r.status === 'pending'" class="req-actions">
-                                    <button class="btn btn-outline-secondary btn-sm" @click="cancelRequest(r)"><i class="fas fa-xmark"></i> 撤销</button>
-                                </div>
+                                <template v-else>
+                                    <div v-if="r.fulfill_note" class="req-note fb-reply">站长：{{ r.fulfill_note }}</div>
+                                    <div v-if="r.status === 'pending'" class="req-actions">
+                                        <button class="btn btn-outline-secondary btn-sm" @click="cancelRequest(r)"><i class="fas fa-xmark"></i> 撤销</button>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 
@@ -11245,6 +11557,8 @@
                             <template v-else-if="currentSource">正在播放: <span class="fw-bold" style="color: var(--text-1);">{{ currentSource.site_name }}</span><span v-if="!currentGroup._isLive && !currentGroup._offlineCtx" class="src-tag" :class="'t-' + srcGroupOf(currentSource)" :title="srcTitle(currentSource)">{{ srcTierLabel(currentSource) }}</span></template>
                             <template v-else><i class="fas fa-spinner fa-spin"></i> 正在加载…</template>
                         </div>
+                        <!-- 📣 手机上标题那排放不下「反馈」圆按钮(CSS 藏了),改在这里一行小字;电脑上不显示 -->
+                        <button v-if="requestsEnabled && feedbackOn" type="button" class="fb-mob-link" tabindex="2" @click="openFeedback('playback')" aria-label="反馈播放问题"><i class="fas fa-comment-dots" aria-hidden="true"></i> 播放有问题？点这里反馈</button>
                         <!-- 🎟️ 分享链接试看(没登录):剩余时间 + 登录入口 -->
                         <div v-if="trial.on" class="trial-bar">
                             <i class="fas fa-hourglass-half" aria-hidden="true"></i>
@@ -11253,17 +11567,22 @@
                             <button type="button" class="trial-login" @click="promptLogin">登录看完整版</button>
                         </div>
                     </div>
-                    <!-- 分享 / 投屏:未登录预览与试看时不显示(投屏到电视上播不计试看时长) -->
-                    <div v-if="!previewLocked && !trial.on" style="display: flex; gap: 10px; align-items: center;">
-                        <!-- 📱 从竖屏刷「完整播放」进来的这一部:一键回到刚才那一集接着刷 -->
-                        <button v-if="shortsReturn && currentGroup.name === shortsReturn" class="btn-cast btn-back-shorts" tabindex="2" @click="backToShorts" aria-label="返回刷短剧">
-                            <i class="fas fa-mobile-screen-button"></i> 返回刷短剧
-                        </button>
-                        <button class="btn-cast" tabindex="2" @click="openSharePanel" aria-label="分享">
-                            <i class="fas fa-share-alt"></i> 分享
-                        </button>
-                        <button class="btn-cast" tabindex="2" @click="castVideo" aria-label="一键投屏">
-                            <i class="fas fa-tv"></i> 一键投屏
+                    <!-- 分享 / 投屏:未登录预览与试看时不显示(投屏到电视上播不计试看时长);📣 反馈一直有(站长开了求片 / 反馈才显示) -->
+                    <div v-if="(requestsEnabled && feedbackOn) || (!previewLocked && !trial.on)" style="display: flex; gap: 10px; align-items: center;">
+                        <template v-if="!previewLocked && !trial.on">
+                            <!-- 📱 从竖屏刷「完整播放」进来的这一部:一键回到刚才那一集接着刷 -->
+                            <button v-if="shortsReturn && currentGroup.name === shortsReturn" class="btn-cast btn-back-shorts" tabindex="2" @click="backToShorts" aria-label="返回刷短剧">
+                                <i class="fas fa-mobile-screen-button"></i> 返回刷短剧
+                            </button>
+                            <button class="btn-cast" tabindex="2" @click="openSharePanel" aria-label="分享">
+                                <i class="fas fa-share-alt"></i> 分享
+                            </button>
+                            <button class="btn-cast" tabindex="2" @click="castVideo" aria-label="一键投屏">
+                                <i class="fas fa-tv"></i> 一键投屏
+                            </button>
+                        </template>
+                        <button v-if="requestsEnabled && feedbackOn" class="btn-cast btn-fb" tabindex="2" @click="openFeedback('playback')" title="播放有问题？告诉我们" aria-label="反馈播放问题">
+                            <i class="fas fa-comment-dots"></i> 反馈
                         </button>
                     </div>
                 </div>
@@ -14089,6 +14408,272 @@
                     v.style.filter = [base, mine].filter(Boolean).join(' ');
                     v._dgFx = { base, out: v.style.filter };
                 } catch (e) { }
+                videoHdr.sync(v);   // 🌅 HDR 效果跟着同一批时机(建播放器 / 换集 / 元数据 / 亮度手势)检查一遍
+            }
+        };
+        // 🌅 HDR 效果(齿轮菜单开关,和画质增强二选一)。片源都是普通 SDR,这不是真 HDR,是手机相机「HDR 照片」那种处理:
+        //    用显卡逐帧局部提亮暗部、压回高光、加强局部对比,再轻微锐化 + 自然饱和度。
+        //    做法:<video> 后面插一块同大小的 WebGL 画布盖在画面上(弹幕层在它上面,不受影响),每出一帧
+        //    (requestVideoFrameCallback,没有就 requestAnimationFrame)把这一帧交给显卡处理后画上去。
+        //    · 画不了就退回原画面(画布藏起来,<video> 一直在下面):没有 WebGL / 跨域画面浏览器不让读(原生 HLS、MP4 直链)/ 显卡上下文丢了。
+        //    · 画中画、iOS 系统全屏、截帧分享用的都是原始 <video>,没有这个效果。
+        //    · iPhone / iPad / Mac Safari 一律走系统原生 HLS(_dgPreferNativeHls),视频来自别的域名(cors worker / 资源站),
+        //      Safari 不让网页读这种画面 → 这些设备上整个选项不显示,也不去试。
+        //    · 掉帧保护:每 3 秒看一次播放器丢帧,连续两次丢帧超过 15% → 这次打开页面期间先关掉并提示(本机开关不动,再点一次开关重试)。
+        //    · 全屏亮度手势写的是 <video> 的 CSS 亮度,被画布盖住了 → 亮度当参数传进着色器。
+        const videoHdr = {
+            KEY: 'donggua_video_hdr',
+            // 调色参数:锐化 / 局部对比 / 暗部提亮 / 高光压回 / 自然饱和度
+            P: { sharp: 0.35, clarity: 0.45, shadow: 0.55, highlight: 0.3, vib: 0.22 },
+            _s: null, _off: '', _badSrc: '', _said: Object.create(null),
+            on() { try { return localStorage.getItem(this.KEY) === '1'; } catch (e) { return false; } },
+            set(on) {
+                try { if (on) localStorage.setItem(this.KEY, '1'); else localStorage.removeItem(this.KEY); } catch (e) { }
+                this._off = ''; this._badSrc = ''; this._said = Object.create(null);   // 手动开关 = 重新给一次机会
+                this.sync();
+            },
+            active() { return !!(this._s && this._s.shown); },
+            can() { return !window._dgPreferNativeHls && !!window.WebGLRenderingContext; },   // 齿轮菜单里显不显示这一行
+            effOn() { return this.can() && this.on() && !this._off; },   // 菜单开关显示的状态:本机开着、这次也没被自动关掉
+            EV: ['seeked', 'loadeddata', 'resize', 'play', 'enterpictureinpicture', 'leavepictureinpicture'],
+            _src(v) { return (v && (v.currentSrc || v.src)) || ''; },
+            sync(v) {
+                try {
+                    v = v || (typeof dp !== 'undefined' && dp && dp.video);
+                    const want = !!(v && v.isConnected && this.can() && this.on() && !this._off && !(this._badSrc && this._badSrc === this._src(v)));
+                    if (!want) { this._stop(); return; }
+                    if (this._s && this._s.v !== v) this._stop();   // 播放器重建过,<video> 换了
+                    if (!this._s) this._start(v);
+                    else this._kick();
+                } catch (e) { this._stop(); }
+            },
+            _say(why) {
+                if (this._said[why]) return;
+                this._said[why] = 1;
+                const msg = { nogl: '这个浏览器不支持 HDR 效果', taint: '这条线路的画面不让网页处理，HDR 效果在这条线路上用不了',
+                    slow: '播放有点卡，已先关掉 HDR 效果', lost: '显卡出错，已先关掉 HDR 效果' }[why];
+                try { if (msg && typeof dp !== 'undefined' && dp && dp.notice) dp.notice(msg, 3500); } catch (e) { }
+            },
+            _fail(why) {
+                const s = this._s;
+                if (why === 'taint') this._badSrc = s ? this._src(s.v) : '';   // 只记这一个地址:换线路 / 换集自动再试
+                else {
+                    this._off = why;
+                    // 自动关掉了 → 齿轮菜单里的开关也跟着显示关(本机记的开关不动,下次打开页面再试)
+                    try { document.querySelectorAll('#dplayer [data-dg="hdr"] .dg-mob-toggle').forEach(k => k.classList.remove('on')); } catch (e) { }
+                }
+                this._stop();
+                this._say(why);
+            },
+            _VS: 'attribute vec2 p;varying vec2 uv;void main(){uv=p*0.5+0.5;gl_Position=vec4(p,0.0,1.0);}',
+            _HEAD: '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 uv;const vec3 W=vec3(0.2126,0.7152,0.0722);',
+            // ① 缩小成 1/12 左右的亮度图(每个格子 4×4 采样平均)
+            _FS_DOWN: 'uniform sampler2D V;uniform vec2 cell;void main(){float s=0.0;for(int i=0;i<4;i++){for(int j=0;j<4;j++){vec2 o=(vec2(float(i),float(j))+0.5)/4.0-0.5;s+=dot(texture2D(V,vec2(uv.x,1.0-uv.y)+o*cell).rgb,W);}}gl_FragColor=vec4(vec3(s/16.0),1.0);}',
+            // ②③ 亮度图横竖两遍高斯模糊 → 每处的"周围平均亮度"
+            _FS_BLUR: 'uniform sampler2D S;uniform vec2 d;void main(){float w0=0.2270270,w1=0.1945946,w2=0.1216216,w3=0.0540541,w4=0.0162162;float s=texture2D(S,uv).r*w0;s+=(texture2D(S,uv+d).r+texture2D(S,uv-d).r)*w1;s+=(texture2D(S,uv+2.0*d).r+texture2D(S,uv-2.0*d).r)*w2;s+=(texture2D(S,uv+3.0*d).r+texture2D(S,uv-3.0*d).r)*w3;s+=(texture2D(S,uv+4.0*d).r+texture2D(S,uv-4.0*d).r)*w4;gl_FragColor=vec4(vec3(s),1.0);}',
+            // ④ 合成:锐化 → 按周围亮度做局部色调(暗处提、亮处压)+ 局部对比 → 保色相缩放 → 防溢出 → 自然饱和度 → 亮度手势
+            _FS_FINAL: 'uniform sampler2D V;uniform sampler2D S;uniform vec2 tx;uniform float sharp,clarity,shadow,hl,vib,bright;' +
+                'vec3 at(vec2 o){return texture2D(V,vec2(uv.x,1.0-uv.y)+o).rgb;}' +
+                'void main(){vec3 c=at(vec2(0.0));vec3 n=(at(vec2(tx.x,0.0))+at(vec2(-tx.x,0.0))+at(vec2(0.0,tx.y))+at(vec2(0.0,-tx.y)))*0.25;' +
+                'c=clamp(c+sharp*(c-n),0.0,1.0);float L=dot(c,W);float b=texture2D(S,uv).r;' +
+                // 防光晕:自己和周围平均差得多 = 在明暗交界上 → 周围亮度往自己靠(不然暗衣服旁边的亮背景会多出一圈亮边)
+                'b=mix(b,L,0.75*smoothstep(0.06,0.3,abs(L-b)));' +
+                // 暗部提亮避开接近纯黑的地方(不然黑底发灰)
+                'float b2=b+shadow*2.0*b*(1.0-b)*(1.0-b)*smoothstep(0.02,0.15,b)-hl*2.0*b*b*(1.0-b);' +
+                'float L2=clamp(b2+clamp(L-b,-0.25,0.25)*(1.0+clarity),0.0,1.0);' +
+                'vec3 o=c*clamp(L2/max(L,0.02),0.6,2.2);float mx=max(o.r,max(o.g,o.b));' +
+                'if(mx>1.0){o=mix(vec3(L2),o,clamp((1.0-L2)/max(mx-L2,0.001),0.0,1.0));}' +
+                'float Lo=dot(o,W);float sat=max(o.r,max(o.g,o.b))-min(o.r,min(o.g,o.b));o=mix(vec3(Lo),o,1.0+vib*(1.0-sat));' +
+                'gl_FragColor=vec4(clamp(o*bright,0.0,1.0),1.0);}',
+            _prog(gl, fs) {
+                const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x) || 'shader'); return x; };
+                const p = gl.createProgram();
+                gl.attachShader(p, sh(gl.VERTEX_SHADER, this._VS));
+                gl.attachShader(p, sh(gl.FRAGMENT_SHADER, this._HEAD + fs));
+                gl.bindAttribLocation(p, 0, 'p');
+                gl.linkProgram(p);
+                if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'link');
+                const u = {}; ['V', 'S', 'cell', 'd', 'tx', 'sharp', 'clarity', 'shadow', 'hl', 'vib', 'bright'].forEach(k => { u[k] = gl.getUniformLocation(p, k); });
+                return { p, u };
+            },
+            _tex(gl) {
+                const t = gl.createTexture();
+                gl.bindTexture(gl.TEXTURE_2D, t);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                return t;
+            },
+            _start(v) {
+                const wrap = v.parentNode;
+                if (!wrap) return;
+                const cv = document.createElement('canvas');
+                cv.className = 'dg-hdr-canvas';
+                cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:none';
+                const opt = { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, preserveDrawingBuffer: false };
+                let gl = null;
+                try { gl = cv.getContext('webgl', opt) || cv.getContext('experimental-webgl', opt); } catch (e) { }
+                if (!gl) { this._say('nogl'); this._off = 'nogl'; return; }
+                const s = { v, cv, gl, shown: false, pending: 0, pType: '', slow: 0, q: null, sw: 0, sh: 0, vw: 0, vh: 0 };
+                try {
+                    s.pDown = this._prog(gl, this._FS_DOWN); s.pBlur = this._prog(gl, this._FS_BLUR); s.pFin = this._prog(gl, this._FS_FINAL);
+                    s.buf = gl.createBuffer();
+                    gl.bindBuffer(gl.ARRAY_BUFFER, s.buf);
+                    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+                    gl.enableVertexAttribArray(0);
+                    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+                    s.tV = this._tex(gl); s.tA = this._tex(gl); s.tB = this._tex(gl);
+                    s.fA = gl.createFramebuffer(); s.fB = gl.createFramebuffer();
+                } catch (e) {
+                    console.warn('[HDR 效果] 着色器初始化失败', e && e.message);
+                    this._say('nogl'); this._off = 'nogl'; return;
+                }
+                v.insertAdjacentElement('afterend', cv);
+                this._s = s;
+                s.onLost = (e) => { try { e.preventDefault(); } catch (er) { } if (this._s === s) this._fail('lost'); };
+                cv.addEventListener('webglcontextlost', s.onLost);
+                s.onKick = () => this._kick();
+                this.EV.forEach(ev => v.addEventListener(ev, s.onKick));
+                // 换线路 / 换集:MSE 的 blob 地址每次都变,原生 / MP4 是新地址 → 跨域被拒的标记按地址判断,这里重新检查一遍
+                s.onSrc = () => { setTimeout(() => this.sync(), 0); };
+                v.addEventListener('loadstart', s.onSrc);
+                try { s.ro = new ResizeObserver(s.onKick); s.ro.observe(wrap); } catch (e) { window.addEventListener('resize', s.onKick); s.winResize = true; }
+                s.onVis = () => { if (!document.hidden) this._kick(); };
+                document.addEventListener('visibilitychange', s.onVis);
+                s.qTimer = setInterval(() => this._perf(), 3000);
+                this._kick();
+                this._loop();
+            },
+            _stop() {
+                const s = this._s;
+                this._s = null;
+                if (!s) return;
+                const v = s.v;
+                try {
+                    if (s.pending) {
+                        if (s.pType === 'v' && v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(s.pending);
+                        else cancelAnimationFrame(s.pending);
+                    }
+                    if (s.kickRaf) cancelAnimationFrame(s.kickRaf);
+                } catch (e) { }
+                clearInterval(s.qTimer);
+                try { this.EV.forEach(ev => v.removeEventListener(ev, s.onKick)); v.removeEventListener('loadstart', s.onSrc); } catch (e) { }
+                try { if (s.ro) s.ro.disconnect(); if (s.winResize) window.removeEventListener('resize', s.onKick); } catch (e) { }
+                try { document.removeEventListener('visibilitychange', s.onVis); } catch (e) { }
+                try { s.cv.removeEventListener('webglcontextlost', s.onLost); } catch (e) { }
+                try { const ext = s.gl.getExtension('WEBGL_lose_context'); if (ext) ext.loseContext(); } catch (e) { }
+                try { s.cv.remove(); } catch (e) { }
+            },
+            // 每出一帧画一次(暂停时不跑);没有 requestVideoFrameCallback 的浏览器用 rAF,画面时间没变就跳过
+            _loop() {
+                const s = this._s;
+                if (!s || s.pending) return;
+                const step = () => {
+                    s.pending = 0;
+                    if (this._s !== s) return;
+                    this._draw(s);
+                    this._loop();
+                };
+                if (s.v.requestVideoFrameCallback) { s.pType = 'v'; s.pending = s.v.requestVideoFrameCallback(step); }
+                else { s.pType = 'r'; s.pending = requestAnimationFrame(step); }
+            },
+            // 暂停时也要重画的时机(拖动 / 改窗口大小 / 亮度手势 / 切回标签页):下一帧画一次
+            _kick() {
+                const s = this._s;
+                if (!s || s.kickRaf) return;
+                s.force = true;
+                s.kickRaf = requestAnimationFrame(() => { s.kickRaf = 0; if (this._s === s) this._draw(s); });
+            },
+            _perf() {
+                const s = this._s;
+                if (!s) return;
+                const v = s.v;
+                if (!v.isConnected) { this._stop(); return; }
+                if (v.paused || document.hidden || v.playbackRate > 1.25 || !v.getVideoPlaybackQuality) { s.q = null; s.slow = 0; return; }
+                const q = v.getVideoPlaybackQuality();
+                if (s.q) {
+                    const tot = q.totalVideoFrames - s.q.t, drop = q.droppedVideoFrames - s.q.d;
+                    if (tot > 30 && drop / tot > 0.15) { if (++s.slow >= 2) { console.warn('[HDR 效果] 丢帧 ' + drop + '/' + tot + ',先关掉'); this._fail('slow'); return; } }
+                    else s.slow = 0;
+                }
+                s.q = { t: q.totalVideoFrames, d: q.droppedVideoFrames };
+            },
+            _draw(s) {
+                const v = s.v, gl = s.gl, cv = s.cv;
+                if (document.hidden || gl.isContextLost()) return;
+                if (document.pictureInPictureElement === v) { if (s.shown) { cv.style.display = 'none'; s.shown = false; } return; }
+                const vw = v.videoWidth, vh = v.videoHeight;
+                if (!vw || !vh || v.readyState < 2) return;
+                if (!s.force && s.pType === 'r' && v.currentTime === s.lastT) return;
+                s.force = false; s.lastT = v.currentTime;
+                const wrap = v.parentNode;
+                const cw = wrap ? wrap.clientWidth : 0, ch = wrap ? wrap.clientHeight : 0;
+                if (!cw || !ch) return;
+                // 画布像素:跟屏幕走,但不超过视频本身像素的 1.5 倍、也不超过 4K(多了看不出,只费电)
+                let dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const maxPx = Math.min(3840 * 2160, Math.max(vw * vh * 1.5, 1280 * 720));
+                if (cw * ch * dpr * dpr > maxPx) dpr = Math.sqrt(maxPx / (cw * ch));
+                const W = Math.max(1, Math.round(cw * dpr)), H = Math.max(1, Math.round(ch * dpr));
+                if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+                // 小亮度图:宽 128(竖屏视频按高 128),跟着视频比例
+                if (s.vw !== vw || s.vh !== vh) {
+                    s.vw = vw; s.vh = vh;
+                    const k = 128 / Math.max(vw, vh);
+                    s.sw = Math.max(8, Math.round(vw * k)); s.sh = Math.max(8, Math.round(vh * k));
+                    [[s.tA, s.fA], [s.tB, s.fB]].forEach(([t, f]) => {
+                        gl.bindTexture(gl.TEXTURE_2D, t);
+                        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, s.sw, s.sh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                        gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+                        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+                    });
+                }
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, s.tV);
+                try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v); }
+                catch (e) { this._fail(e && e.name === 'SecurityError' ? 'taint' : 'lost'); return; }
+                const P = this.P;
+                // ① 亮度图
+                gl.bindFramebuffer(gl.FRAMEBUFFER, s.fA);
+                gl.viewport(0, 0, s.sw, s.sh);
+                gl.useProgram(s.pDown.p);
+                gl.uniform1i(s.pDown.u.V, 0);
+                gl.uniform2f(s.pDown.u.cell, 1 / s.sw, 1 / s.sh);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                // ②③ 横、竖模糊(A → B → A)
+                gl.useProgram(s.pBlur.p);
+                gl.uniform1i(s.pBlur.u.S, 1);
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, s.fB);
+                gl.bindTexture(gl.TEXTURE_2D, s.tA);
+                gl.uniform2f(s.pBlur.u.d, 1 / s.sw, 0);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, s.fA);
+                gl.bindTexture(gl.TEXTURE_2D, s.tB);
+                gl.uniform2f(s.pBlur.u.d, 0, 1 / s.sh);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                // ④ 合成到画布:视频按 contain 摆在中间,其余黑边
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                gl.viewport(0, 0, W, H);
+                gl.clearColor(0, 0, 0, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+                const sc = Math.min(W / vw, H / vh), dw = Math.round(vw * sc), dh = Math.round(vh * sc);
+                const dx = Math.floor((W - dw) / 2), dy = Math.floor((H - dh) / 2);
+                gl.viewport(dx, H - dy - dh, dw, dh);
+                gl.useProgram(s.pFin.p);
+                gl.bindTexture(gl.TEXTURE_2D, s.tA);   // TEXTURE1 = 模糊后的亮度图
+                gl.uniform1i(s.pFin.u.S, 1);
+                gl.uniform1i(s.pFin.u.V, 0);
+                gl.uniform2f(s.pFin.u.tx, 1 / vw, 1 / vh);
+                gl.uniform1f(s.pFin.u.sharp, dw >= vw * 0.75 ? P.sharp : P.sharp * 0.4);   // 缩得很小时锐化会闪,减弱
+                gl.uniform1f(s.pFin.u.clarity, P.clarity);
+                gl.uniform1f(s.pFin.u.shadow, P.shadow);
+                gl.uniform1f(s.pFin.u.hl, P.highlight);
+                gl.uniform1f(s.pFin.u.vib, P.vib);
+                gl.uniform1f(s.pFin.u.bright, Math.min(2, Math.max(0.2, +window._videoBrightness || 1)));
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                gl.activeTexture(gl.TEXTURE0);
+                if (!s.shown) { cv.style.display = 'block'; s.shown = true; }
             }
         };
         // 🗨️ 弹幕读写后端(替换 DPlayer 自带的 axios 版,请求/响应格式完全一致),多一道"这份弹幕还要不要"的闸:
@@ -15871,8 +16456,10 @@
                 loop: '<path d="M17 3.5l3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
                 sparkle: '<path d="M11 3.5l1.8 4.9 4.9 1.8-4.9 1.8L11 16.9l-1.8-4.9-4.9-1.8 4.9-1.8z"/><path d="M18.5 15v5M16 17.5h5"/>',
                 shield: '<path d="M12 21s7.5-3.4 7.5-9.2V5.6L12 3 4.5 5.6v6.2C4.5 17.6 12 21 12 21z"/><path d="M9 12l2.2 2.2L15.2 10"/>',
+                hdr: '<circle cx="12" cy="12" r="8.5"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/>',
                 clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
                 info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle class="f" cx="12" cy="7.9" r="1.1"/>',
+                flag: '<path d="M5.5 21V3.5"/><path d="M5.5 4.5h12l-2.6 4.5 2.6 4.5h-12"/>',
             };
             const svg = (n, cls) => '<svg class="dgi' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-dgi="' + n + '">' + (P[n] || '') + '</svg>';
             // 只在图标不对时才改(DPlayer 改回自己的图标 / 状态变了),避免观察器自己触发自己
@@ -15900,10 +16487,10 @@
             ];
             // 齿轮菜单每行前面的小图标
             const ROW = [
-                ['.dplayer-setting-speed', 'speed'], ['.dplayer-setting-loop', 'loop'], ['[data-dg="enhance"]', 'sparkle'], ['#ad-filter-toggle', 'shield'],
+                ['.dplayer-setting-speed', 'speed'], ['.dplayer-setting-loop', 'loop'], ['[data-dg="enhance"]', 'sparkle'], ['[data-dg="hdr"]', 'hdr'], ['#ad-filter-toggle', 'shield'],
                 ['[data-dg="eps"]', 'eps'], ['[data-dg="dmshow"]', 'comment'], ['[data-dg="dmsend"]', 'send'], ['[data-dg="dmstyle"]', 'dmset'],
                 ['[data-dg="dmoffset"]', 'clock'], ['[data-dg="dmlogin"]', 'lock'], ['[data-dg="pip"]', 'pip'], ['[data-dg="webfull"]', 'webfull'],
-                ['[data-dg="frame"]', 'camera'], ['[data-dg="lineinfo"]', 'info'],
+                ['[data-dg="frame"]', 'camera'], ['[data-dg="feedback"]', 'flag'], ['[data-dg="lineinfo"]', 'info'],
             ];
             const rateTxt = r => (!r || Math.abs(r - 1) < 0.001) ? '正常' : (Math.round(r * 100) / 100) + '×';
             const syncPlay = (c, dp) => { const v = dp && dp.video; if (v) setIcon(c.querySelector('.dplayer-play-icon'), v.paused ? 'play' : 'pause'); };
@@ -18915,6 +19502,7 @@
                 { k: 'history', l: '继续观看', icon: 'fa-history' },
                 { k: 'fav', l: '我的收藏', icon: 'fa-heart' },
                 { k: 'lists', l: '我的片单', icon: 'fa-rectangle-list' },
+                { k: 'hotlists', l: '热门片单', icon: 'fa-fire' },
                 { k: 'calendar', l: '追剧日历', icon: 'fa-calendar-days' },
                 { k: 'recommend', l: '为你推荐', icon: 'fa-magic' },
                 { k: 'popular', l: '大家都在看', icon: 'fa-users' },
@@ -19691,6 +20279,7 @@
             const on = (k, flag) => had[k] !== 0 && (!cfg || !flag || !!cfg[flag]);
             return {
                 calendar: on('calendar'),
+                hotlists: on('hotlists', 'hot_playlists'),
                 recommend: on('recommend') && (get('donggua_watch_history') || '').length > 2,
                 popular: on('popular', 'watch_stats'),
                 live: on('live', 'live_enabled'),
@@ -19791,9 +20380,17 @@
                     plLimits: { lists: 50, items: 500, total: 3000 },
                     plBusy: false,
                     plSheet: { show: false, item: null, creating: false, name: '', desc: '' },
-                    plPage: { open: false, id: '', shared: null, mine: false, loading: false, error: '', editing: false, name: '', desc: '' },
+                    plPage: { open: false, id: '', shared: null, mine: false, hot: null, loading: false, error: '', editing: false, name: '', desc: '' },
                     plCanScrollLeft: false,
                     plCanScrollRight: false,
+                    // 🔥 热门片单(/api/hot-playlists):on = 站长开着板块(/api/config 的 hot_playlists);submit = 开着网友投稿;tag = 首页那一排按哪个标签筛。
+                    //    hotSq = 片单广场(整页);hotSub = 自己片单页上的「投稿到热门片单」(subs = 我投过的,按片单 id 认)
+                    hotPl: { on: false, submit: false, tags: [], lists: [], tag: '' },
+                    hotPlCanScrollLeft: false,
+                    hotPlCanScrollRight: false,
+                    hotSq: { open: false, tag: '', sort: 'pick' },
+                    hotSub: { loaded: false, subs: [], open: false, tags: [], confirm: false, confirmW: false, busy: false, err: '' },
+                    hotSqSorts: [{ k: 'pick', l: '站长推荐' }, { k: 'new', l: '最新' }, { k: 'opens', l: '最多人看' }],
                     // 👥 大家都在看(/api/popular + TMDB 补海报)
                     popularList: [],
                     popularCanScrollLeft: false,
@@ -19853,6 +20450,22 @@
                     reqRefillFromId: null,  // need_info 补充重提时来源记录 id（提交成功后删掉它，避免堆积孤儿）
                     reqSubmitting: false,
                     myRequests: [],
+                    // 📣 反馈中心:当前表单类型('' = 还没选 / request 求片 / playback 播放问题 / other 其他建议)、播放问题选的哪一种、
+                    //   打开反馈那一刻抓的播放信息快照(_fbSnapshot;不能以 _ 开头,模板要读)、没登录能不能交(/api/config feedback_anon)
+                    reqKind: '',
+                    fbCat: '',
+                    fbCtx: null,
+                    feedbackAnon: false,
+                    feedbackOn: false,   // 📣 站长后台开了反馈中心(/api/config feedback_enabled);关 = 只有原来的求片,不显示各处「反馈」入口
+                    fbKinds: [
+                        { v: 'playback', label: '播放问题', icon: 'fas fa-play-circle' },
+                        { v: 'request', label: '求片', icon: 'fas fa-paper-plane' },
+                        { v: 'other', label: '其他建议', icon: 'fas fa-lightbulb' }
+                    ],
+                    fbCats: [
+                        { v: 'stall', label: '卡顿 / 一直转圈' }, { v: 'fail', label: '播不了 / 黑屏' }, { v: 'audio', label: '没声音 / 声音不对' },
+                        { v: 'ad', label: '有广告' }, { v: 'danmaku', label: '弹幕对不上' }, { v: 'wrong', label: '集数 / 内容不对' }, { v: 'other', label: '其他' }
+                    ],
                     // 站长后台已独立成 /admin(public/admin.html);首页只留 #admin → /admin 的跳转(_syncAdminHash)
                     userBanned: false,      // 被站长封禁 → 锁屏
                     showOfflinePanel: false,  // ⬇️ 离线缓存面板开关
@@ -20110,6 +20723,10 @@
                         self.closePlaylist();
                         return;
                     }
+                    if (!self.isTVMode && (e.key === 'Escape' || e.key === 'Esc') && self.hotSq && self.hotSq.open && !self.plPage.open && !self.searched && !self.showDetail && !self.showSettingsModal) {
+                        self.closeHotSquare();
+                        return;
+                    }
                     // 在输入框里删字的 Backspace 不算返回(TV 模式下用键盘在搜索框 / 弹幕框打字,以前一按退格就退出了这一页)
                     if (e.key === 'Backspace' && e.target && (/^(input|textarea)$/i.test(e.target.tagName || '') || e.target.isContentEditable)) return;
                     // TV 模式全局返回键处理
@@ -20148,6 +20765,13 @@
                         if (self.plPage && self.plPage.open) {
                             e.preventDefault();
                             self.closePlaylist();
+                            return false;
+                        }
+
+                        // 🔥 在片单广场：返回首页(片单页叠在上面时上一步已经先关了片单页)
+                        if (self.hotSq && self.hotSq.open) {
+                            e.preventDefault();
+                            self.closeHotSquare();
                             return false;
                         }
 
@@ -20289,7 +20913,7 @@
                 // 🗂️ 安卓 App 的返回键(MainActivity.onBackPressed 注入的 JS,装好的 App 改不了)只认 showDetail / searched 两种状态:
                 //    分类浏览页 / 分类大全 / 短剧竖屏刷开着时对它说 searched = true → 它调 goHome() 退一层;否则在这几页按返回直接退出 App
                 window.vueApp = new Proxy(this, {
-                    get: (t, k) => (k === 'searched' ? !!(t.searched || (t.browse && t.browse.open) || t.catDirOpen || (t.plPage && t.plPage.open) || t.shortsOpen || t.shortsLibOpen) : Reflect.get(t, k)),
+                    get: (t, k) => (k === 'searched' ? !!(t.searched || (t.browse && t.browse.open) || t.catDirOpen || (t.plPage && t.plPage.open) || t.shortsOpen || t.shortsLibOpen || (t.hotSq && t.hotSq.open)) : Reflect.get(t, k)),
                 });
 
                 // 定义 startApp 函数供密码验证成功后调用
@@ -20324,6 +20948,7 @@
                         history: this.watchHistory.length > 0,
                         fav: this.favoritesEnabled && this.favList.length > 0,
                         lists: this.plLists.length > 0,
+                        hotlists: !!(this.hotPl && this.hotPl.on && this.hotPl.lists.length > 0),
                         recommend: this.recommendList.length > 0,
                         popular: this.popularShown.length >= 4,
                         live: this.liveEnabled && this.liveHomeChannels.length > 0,
@@ -20347,7 +20972,7 @@
                 // 偏好设置里列出的板块 / 榜单 / 自选分类:站长没开的(直播 / 收藏 / 追剧周表)不列
                 homeLayoutView() {
                     return this.homeLayout
-                        .filter(s => !(s.k === 'live' && !this.liveEnabled) && !(s.k === 'fav' && !this.favoritesEnabled) && !(s.k === 'calendar' && this.cal.enabled === false))
+                        .filter(s => !(s.k === 'live' && !this.liveEnabled) && !(s.k === 'fav' && !this.favoritesEnabled) && !(s.k === 'calendar' && this.cal.enabled === false) && !(s.k === 'hotlists' && !(this.hotPl && this.hotPl.on)))
                         .map(s => {
                             if (DgHome.isRow(s.k)) { const c = this.rowConfigs[s.k.slice(4)]; return c ? { k: s.k, l: c.title, icon: c.icon || 'fa-film', on: s.on, row: true } : null; }
                             if (DgHome.isCustom(s.k)) return { k: s.k, l: s.l, icon: 'fa-thumbtack', on: s.on, row: true, custom: true };
@@ -20487,7 +21112,32 @@
                 plCurMine() { return !!this.plPage.open && this.plLists.some(l => l.id === this.plPage.id); },
                 plCanShare() { return !!(this.plEnabled && this.syncEnabled && this.syncToken); },
                 // 片单页盖着整屏(没被搜索结果 / 播放页换掉):锁住后面首页的滚动
-                plCovering() { return this.plPage.open && !this.searched; },
+                plCovering() { return (this.plPage.open || !!(this.hotSq && this.hotSq.open)) && !this.searched; },
+                // 🔥 热门片单:有片单的主题(固定顺序,带个数);首页那一排 = 按选中的主题筛,最多 20 个(后面接「全部片单」)
+                hotPlTags() {
+                    const n = new Map();
+                    for (const l of this.hotPl.lists) for (const k of l.tags) n.set(k, (n.get(k) || 0) + 1);
+                    return this.hotPl.tags.filter(t => n.get(t.k)).map(t => ({ k: t.k, l: t.l, n: n.get(t.k) }));
+                },
+                hotPlRow() {
+                    const t = this.hotPl.tag;
+                    return (t ? this.hotPl.lists.filter(l => l.tags.includes(t)) : this.hotPl.lists).slice(0, 20);
+                },
+                // 片单广场:站长推荐 = 服务器给的顺序(后台排的);最新 = 上架时间;最多人看 = 打开次数
+                hotSqLists() {
+                    const t = this.hotSq.tag, s = this.hotSq.sort;
+                    const a = t ? this.hotPl.lists.filter(l => l.tags.includes(t)) : this.hotPl.lists.slice();
+                    if (s === 'new') a.sort((x, y) => y.at - x.at);
+                    else if (s === 'opens') a.sort((x, y) => y.opens - x.opens);
+                    return a;
+                },
+                plIsHot() { return this.plPage.open && /^hp[a-z0-9]{8}$/.test(this.plPage.id); },
+                // 自己片单页:这个片单投过稿没有(按片单 id 认);还差几部才够投
+                hotSubCur() {
+                    if (!this.plPage.open || !this.hotSub.loaded) return null;
+                    return this.hotSub.subs.find(s => s.src === this.plPage.id) || null;
+                },
+                hotSubNeed() { const l = this.plCur; return l ? Math.max(0, 5 - l.items.length) : 0; },
                 // ⭐ 收藏行顺序:有更新的排前面(最近更新的最前),其余按收藏时间倒序
                 favSorted() {
                     return (this.favList || []).slice().sort((a, b) => {
@@ -20925,6 +21575,8 @@
                         this.hlsCutEnabled = this._cfgHlsCut && !this.trial.on;
                         // 📮 求片开关（服务端配置了 ADMIN_TOKEN 才开启；否则整个功能隐藏）
                         this.requestsEnabled = !!config.requests_enabled;
+                        this.feedbackOn = !!config.feedback_enabled;
+                        this.feedbackAnon = !!config.feedback_anon;   // 📣 没登录也能交反馈(整站登录墙开着时服务器给 false)
                         // ⏱️ 实测观看时长 + 分享统计(服务器 sqlite 且没设 STATS_DISABLE 才开;离线用缓存配置时照常累计,联网补发)
                         this.watchStatsEnabled = !!config.watch_stats;
                         if (this.watchStatsEnabled) {
@@ -20937,6 +21589,11 @@
                         this.aiFindOn = !!config.ai_find;     // ✨ AI 找片
                         this.pushEnabled = !!config.push_enabled;
                         this.plEnabled = !!config.playlists_enabled;   // 📚 片单存服务器 / 能分享(没有 = 只存本机)
+                        // 🔥 热门片单:板块开着才拉(本站自己的接口,不排 TMDB 的队);没开 → 占位立刻收起
+                        this.hotPl.on = !!config.hot_playlists;
+                        this.hotPl.submit = !!config.hot_pl_submit;
+                        if (this.hotPl.on) setTimeout(() => this.loadHotPlaylists(), 600);
+                        else this._homeDone('hotlists', null);
                         this.appDl = config.app_download || null;      // 📱 右下角 APP 按钮(站点开了 /app 下载页才有)
                         // 📺 直播开关（默认开；服务端 LIVE_TV_DISABLED=1 则关，前端隐藏直播区）
                         this.liveEnabled = !!config.live_enabled;
@@ -21186,6 +21843,7 @@
                     // 登录确认前就发出去的账号请求(推送点进来的 ?requests=1、大家都在看)可能吃了 401 → 现在重拉一次
                     if (this.showRequestModal) this.loadMyRequests();
                     if (this._popAuthFailed) { this._popAuthFailed = false; this._popLoaded = false; this.fetchPopular(); }
+                    if (this._hotPlAuthFailed) { this._hotPlAuthFailed = false; this.loadHotPlaylists(true); }
                     // 🔔 推送:同步用户把浏览器里已有的订阅补报给服务器;不是同步用户/服务器关了推送 → 退掉
                     this._pushStartupSync(!!data.push_enabled);
                     if (this.syncEnabled) {
@@ -24031,6 +24689,7 @@
                     }
                     if (this._plOnPop()) return;   // 📚 片单页自己那条历史(见 _plOnPop)
                     if (this._slOnPop()) return;   // 🎞️「短剧」分类页自己那条历史(见 _slOnPop)
+                    if (this._hsOnPop()) return;   // 🔥 片单广场自己那条历史(见 _hsOnPop)
                     if (this._frameShareBack) {
                         this._frameShareBack = 0;
                         if (this.showDetail && !this.frameShare.show) this.syncShareUrl();
@@ -24149,7 +24808,7 @@
                 _openRequestsDeepLink() {
                     // 参数用完就从地址栏去掉:刷新页面不该再弹一次
                     try { const u = new URL(location.href); u.searchParams.delete('requests'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { }
-                    if (this.requestsEnabled) this.openRequestModal('');
+                    if (this.requestsEnabled) this.openFeedback('');   // 📣 打开反馈中心(先不选类型),「我的反馈」里看结果
                 },
                 // 📱 扫码登录(手机这一侧;电视那一侧见登录门的 qrLoginStart,服务器见 lib/qr-login):
                 //   打开 /?tvlogin=<code> → /scan 拿到是哪台设备在请求 → 用户核对、确认 → /approve 交出本机登录凭据(电视拿去核实后登录)
@@ -24721,6 +25380,12 @@
                     if (this.plPage.open && !this.showDetail) {
                         if (this.searched) this._plFromSearch();
                         else this.closePlaylist();
+                        return;
+                    }
+                    // 🔥 片单广场开着(叠在上面的片单页上一步已经先关了):广场 → 首页
+                    if (this.hotSq && this.hotSq.open && !this.showDetail) {
+                        if (this.searched) { this._leaveSearch(); this.keyword = ''; }
+                        else this.closeHotSquare();
                         return;
                     }
                     // 🗂️ 分类浏览页开着:一次退一层 —— 搜索结果 → 浏览页(筛选和位置都在),浏览页 → 首页。
@@ -25920,7 +26585,7 @@
                 plCovers(l) { return DgPl.covers(l).map(u => DgImgVia.via(u)); },
                 plItemSub(it) {
                     const ty = { movie: '电影', tv: '剧集', anime: '动漫', variety: '综艺', doc: '纪录片', short: '短剧' }[it && it.ty] || '';
-                    return [it && it.y, ty].filter(Boolean).join(' · ');
+                    return [it && it.y, ty, it && it.s > 0 ? '豆瓣 ' + Number(it.s).toFixed(1) : ''].filter(Boolean).join(' · ');
                 },
 
                 // ---- 「加到片单」弹窗 ----
@@ -26003,18 +26668,20 @@
                     const wasOpen = this.plPage.open;
                     if (!wasOpen) { this._plHomeY = window.scrollY || 0; this._plOpener = document.activeElement; }
                     this.closePlSheet();
-                    this.plPage = { open: true, id, shared: null, mine: false, loading: false, error: '', editing: false, confirmDel: false, name: '', desc: '' };
+                    this.plPage = { open: true, id, shared: null, mine: false, hot: null, loading: false, error: '', editing: false, confirmDel: false, name: '', desc: '' };
+                    Object.assign(this.hotSub, { open: false, confirm: false, confirmW: false, err: '' });
                     if (!wasOpen) this._plPushHist(id, !!o.link);
                     this.$nextTick(() => {
                         const el = this.$refs.plPageEl;
                         if (el) el.scrollTop = 0;
                         if (this.isTVMode && this.$refs.plBack) this._browseFocus(this.$refs.plBack);
                     });
-                    if (this.plLists.some(l => l.id === id)) return;
+                    if (this.plLists.some(l => l.id === id)) { this.loadHotSubs(); return; }   // 自己的:顺便看看投过稿没有(投稿状态)
                     await this._plFetchShared(id);
                 },
                 async _plFetchShared(id) {
                     const pg = this.plPage;
+                    if (/^hp[a-z0-9]{8}$/.test(id)) return this._hotPlFetch(pg, id);   // 🔥 热门片单(不靠片单分享开关)
                     if (!this.plEnabled) { pg.error = '这个片单打不开（本站没有开启片单分享）'; return; }
                     pg.loading = true;
                     let token = this.syncToken || '';
@@ -26058,7 +26725,7 @@
                         if (link) this._plClearLink();
                         const u = new URL(location.href);
                         u.searchParams.delete('play'); u.searchParams.delete('list');
-                        if (this.plEnabled && (link || this._plIsSync())) u.searchParams.set('list', id);
+                        if ((this.plEnabled && (link || this._plIsSync())) || /^hp[a-z0-9]{8}$/.test(id)) u.searchParams.set('list', id);
                         history.pushState(Object.assign({}, history.state || {}, { dgPl: id }), '', u.pathname + u.search + u.hash);
                         this._plHist = true;
                     } catch (e) { this._plHist = false; }
@@ -26185,6 +26852,242 @@
                     }
                     this._plSet(lists);
                     this.showMiniToast('📚 已存到我的片单「' + l.name + '」' + (skipped ? '（' + skipped + ' 部超出上限）' : ''));
+                },
+
+                // ========== 🔥 热门片单(/api/hot-playlists:站长整理 + 网友投稿审核过的;片单 id = hp + 8 位)==========
+                //   首页一排 + 片单广场共用 hotPl.lists;点开 = 片单页(plPage.hot,只读,能存到我的片单 / 复制链接,?list=hp… 能分享)。
+                //   列表先用本机缓存(donggua_hotpl_cache)秒出,10 分钟内不重拉;force = 登录确认后 / 撤下投稿后重拉
+                async loadHotPlaylists(force) {
+                    if (this._hotPlBusy) return;
+                    this._hotPlBusy = true;
+                    const CK = 'donggua_hotpl_cache', TTL = 10 * 60 * 1000;
+                    let had = null;   // 🧱 这次出没出(拉失败 = null,不记;见 _homeDone)
+                    try {
+                        let c = null;
+                        try { c = JSON.parse(localStorage.getItem(CK) || 'null'); } catch (e) { }
+                        if (c && c.d && !this.hotPl.lists.length) this._hotPlApply(c.d);
+                        if (!force && c && c.d && Date.now() - (c.ts || 0) < TTL) { had = this.hotPl.lists.length > 0; return; }
+                        let tok = this.syncToken || '';
+                        try { tok = tok || localStorage.getItem('emax_auth_hash') || ''; } catch (e) { }
+                        const r = await fetchT('/api/hot-playlists' + (tok ? '?token=' + encodeURIComponent(tok) : ''), null, 10000);
+                        this._hotPlAuthFailed = r.status === 401;   // 登录墙开着、登录确认前发出去的:initHistorySync 确认后重拉
+                        let d = null;
+                        try { d = await r.json(); } catch (e) { }
+                        if (!r.ok || !d || !Array.isArray(d.lists)) return;
+                        this._hotPlApply(d);
+                        had = this.hotPl.lists.length > 0;
+                        try { localStorage.setItem(CK, JSON.stringify({ ts: Date.now(), d: { tags: this.hotPl.tags, lists: this.hotPl.lists } })); } catch (e) { }
+                    } catch (e) { console.warn('[热门片单] 获取失败:', e); }
+                    finally {
+                        this._hotPlBusy = false;
+                        this._homeDone('hotlists', had);
+                        this._rowArrowsSoon('hotPlRow', 'hotPl');
+                    }
+                },
+                // 服务器回包 / 缓存 → hotPl(只留认得的字段;封面只收 TMDB 海报路径,走本站图片代理)
+                _hotPlApply(d) {
+                    const tags = (Array.isArray(d.tags) ? d.tags : []).filter(t => t && typeof t.k === 'string' && /^[a-z]{1,12}$/.test(t.k) && t.l)
+                        .map(t => ({ k: t.k, l: String(t.l).slice(0, 8) }));
+                    const known = new Set(tags.map(t => t.k));
+                    const lists = (Array.isArray(d.lists) ? d.lists : []).filter(l => l && typeof l.id === 'string' && /^hp[a-z0-9]{8}$/.test(l.id) && l.name).slice(0, 500).map(l => ({
+                        id: l.id, name: String(l.name).slice(0, 60), desc: String(l.desc || '').slice(0, 300),
+                        tags: (Array.isArray(l.tags) ? l.tags : []).filter(k => known.has(k)).slice(0, 3),
+                        n: Math.max(0, Math.floor(Number(l.n) || 0)),
+                        covers: (Array.isArray(l.covers) ? l.covers : []).filter(p => typeof p === 'string' && /^[/][A-Za-z0-9._-]{4,80}$/.test(p)).slice(0, 4),
+                        by: l.by === 'user' ? 'user' : 'pick', opens: Math.max(0, Number(l.opens) || 0), at: Number(l.at) || 0,
+                    }));
+                    const tag = this.hotPl.tag && lists.some(l => l.tags.includes(this.hotPl.tag)) ? this.hotPl.tag : '';
+                    this.hotPl = Object.assign({}, this.hotPl, { tags, lists, tag }, typeof d.submit === 'boolean' ? { submit: d.submit } : {}, d.enabled === false ? { on: false } : {});
+                },
+                hotPlPick(k) {
+                    if (this.hotPl.tag === k) return;
+                    this.hotPl.tag = k;
+                    this._rowArrowsSoon('hotPlRow', 'hotPl', true);
+                },
+                hotTagText(keys) {
+                    const m = new Map(this.hotPl.tags.map(t => [t.k, t.l]));
+                    return (keys || []).map(k => m.get(k)).filter(Boolean).join(' · ');
+                },
+                // 卡片下面一行:网友投稿的标出来 + 主题(最多两个);都没有就用简介开头
+                hotPlSub(l) {
+                    const s = (l.by === 'user' ? '网友片单' + (l.tags.length ? ' · ' : '') : '') + this.hotTagText(l.tags.slice(0, 2));
+                    return s || (l.desc ? l.desc.slice(0, 24) : '');
+                },
+                async _hotPlFetch(pg, id) {
+                    pg.loading = true;
+                    let token = this.syncToken || '';
+                    if (!token) { try { token = localStorage.getItem('emax_auth_hash') || ''; } catch (e) { } }
+                    try {
+                        const r = await fetchT('/api/hot-playlists/' + encodeURIComponent(id) + (token ? '?token=' + encodeURIComponent(token) : ''), null, 10000);
+                        let d = {};
+                        try { d = (await r.json()) || {}; } catch (e) { }
+                        if (this.plPage !== pg) return;   // 等的时候关了 / 换了别的片单
+                        const x = r.ok && d.ok && d.list;
+                        const items = x && Array.isArray(x.items) ? x.items : [];
+                        const l = x && DgPl.list({
+                            id, name: x.name, desc: x.desc,
+                            items: items.map(it => it && ({ t: it.t, y: it.y, ty: it.ty, ot: it.ot, tm: it.tm, p: typeof it.pp === 'string' && /^[/][A-Za-z0-9._-]{4,80}$/.test(it.pp) ? this.getPosterUrl(it.pp) : '' })),
+                        });
+                        if (l) {
+                            // 豆瓣分(种子片单带的)挂回去:片单页每张卡下面显示
+                            const sc = new Map();
+                            for (const it of items) { const s = Number(it && it.s); if (s > 0 && s <= 10) sc.set(DgPl.keyOf(it.t), s); }
+                            for (const it of l.items) { const s = sc.get(it.k); if (s) it.s = s; }
+                            pg.shared = l;
+                            pg.hot = { by: x.by === 'user' ? 'user' : 'pick', tags: (Array.isArray(x.tags) ? x.tags : []).filter(k => typeof k === 'string').slice(0, 3) };
+                        } else pg.error = r.status === 401 ? '登录后才能查看这个片单' : (r.status === 404 ? '这个片单不在了（可能被站长撤下了）' : '片单加载失败，请稍后再试');
+                    } catch (e) {
+                        if (this.plPage === pg) pg.error = '网络异常，片单加载失败';
+                    } finally {
+                        if (this.plPage === pg) pg.loading = false;
+                    }
+                },
+                // ---- 片单广场(整屏;开关 / 历史同「短剧」分类页)----
+                openHotSquare(tag) {
+                    if (this.hotSq.open) return;
+                    const t = typeof tag === 'string' && this.hotPl.tags.some(x => x.k === tag) ? tag : '';
+                    this._hsOpener = document.activeElement;
+                    this._hsHomeY = window.scrollY || 0;
+                    this.hotSq = { open: true, tag: t, sort: this.hotSq.sort || 'pick' };
+                    this._hsPushHist();
+                    this.$nextTick(() => {
+                        const el = this.$refs.hotSqEl;
+                        if (el) el.scrollTop = 0;
+                        if (this.isTVMode && this.$refs.hotSqBack) this._browseFocus(this.$refs.hotSqBack);
+                    });
+                    this.loadHotPlaylists();   // 缓存过了 10 分钟才真拉
+                },
+                closeHotSquare(fromPop) {
+                    if (!this.hotSq.open) return;
+                    this.hotSq = Object.assign({}, this.hotSq, { open: false });
+                    if (this._hsHist && !fromPop) { this._hsBackAt = Date.now(); try { history.back(); } catch (e) { } }
+                    this._hsHist = false;
+                    const y = this._hsHomeY || 0, op = this._hsOpener;
+                    this._hsOpener = null;
+                    this.$nextTick(() => {
+                        this._jumpTo(y);
+                        this.onFavPopRowScroll('hotPlRow', 'hotPl');
+                        if (this.isTVMode && op && op.isConnected) this._browseFocus(op);
+                    });
+                },
+                _hsPushHist() {
+                    try { history.pushState(Object.assign({}, history.state || {}, { dgHotSq: 1 }), ''); this._hsHist = true; } catch (e) { this._hsHist = false; }
+                },
+                // popstate(_onHistPop 在片单页、短剧分类页之后问这里):返回 true = 这一下是广场的。同 _slOnPop;
+                //   片单页叠在广场上时,退回那一下先被 _plOnPop 认领(关片单页),再退一下才到这里
+                _hsOnPop() {
+                    if (this._hsBackAt) {
+                        const mine = Date.now() - this._hsBackAt < 1500;
+                        this._hsBackAt = 0;
+                        if (mine) return true;
+                    }
+                    if (!this.hotSq.open || !this._hsHist) return false;
+                    const st = history.state;
+                    if (st && st.dgHotSq) return false;
+                    this._hsHist = false;
+                    if (this.showDetail) { this.closeDetail(); this._hsPushHist(); return true; }
+                    this.closeHotSquare(true);
+                    return true;
+                },
+                // ---- 投稿到热门片单(自己的片单页;同步账号才行,站长开了投稿才出)----
+                async loadHotSubs(force) {
+                    if (!this.hotPl.submit || !this.plCanShare) return;
+                    if (!force && this.hotSub.loaded && Date.now() - (this._hotSubAt || 0) < 30000) return;
+                    this._hotSubAt = Date.now();
+                    try {
+                        const r = await fetchT('/api/hot-playlists/mine?token=' + encodeURIComponent(this.syncToken), null, 10000);
+                        const d = await r.json();
+                        if (!r.ok || !d || !d.ok || !Array.isArray(d.subs)) return;
+                        this.hotSub.subs = d.subs.filter(s => s && typeof s.src === 'string' && typeof s.id === 'string');
+                        this.hotSub.loaded = true;
+                        if (d.submit === false) this.hotPl.submit = false;
+                    } catch (e) { }
+                },
+                hotSubStart() {
+                    const cur = this.hotSubCur;
+                    Object.assign(this.hotSub, { open: true, confirm: false, confirmW: false, err: '', tags: cur ? cur.tags.slice(0, 3) : [] });
+                    if (!this.hotPl.tags.length) this.loadHotPlaylists(true);   // 主题表跟着列表一起来(站长关了首页板块也给)
+                },
+                hotSubCancel() { Object.assign(this.hotSub, { open: false, confirm: false, err: '' }); },
+                hotSubTag(k) {
+                    const a = this.hotSub.tags, i = a.indexOf(k);
+                    if (i >= 0) a.splice(i, 1);
+                    else if (a.length < 3) a.push(k);
+                    else this.showMiniToast('最多选 3 个主题');
+                    this.hotSub.confirm = false;
+                },
+                hotSubIcon(st) { return st === 'pending' ? 'fa-hourglass-half' : st === 'approved' ? 'fa-check-circle' : 'fa-circle-xmark'; },
+                hotSubLabel(st) { return { pending: '审核中', approved: '已上热门片单', rejected: '没通过审核', removed: '已被站长撤下' }[st] || '已投稿'; },
+                hotSubNote(s) {
+                    if (s.status === 'pending') return '投的是 ' + s.n + ' 部的那一版。站长审核通过后就会出现在首页「热门片单」';
+                    if (s.status === 'approved') return '首页「热门片单」里大家都能看到了（显示的是投稿时的 ' + s.n + ' 部）';
+                    const why = s.reason ? '：' + s.reason : '';
+                    return s.status === 'rejected' ? '站长没通过' + why + '。改好了可以重新投稿' : '站长把它从热门片单撤下了' + why;
+                },
+                hotSubWithdrawText(st) { return st === 'approved' ? '从热门片单撤下' : st === 'pending' ? '撤回投稿' : '删掉这条记录'; },
+                _hotSubErr(d, st) {
+                    const e = d && d.error;
+                    if (e === 'min') return '至少要有 ' + (d.min || 5) + ' 部片子才能投稿';
+                    if (e === 'pending_limit') return '同时在审核的最多 ' + (d.max || 3) + ' 个，等审核完再投';
+                    if (e === 'daily') return '今天投稿次数用完了，明天再来';
+                    if (e === 'rate' || st === 429) return '操作太频繁，过一会儿再试';
+                    if (e === 'banned') return '账号被限制了，不能投稿';
+                    if (e === 'off') { this.hotPl.submit = false; return '站长暂时关了投稿'; }
+                    if (e === 'not_found') return '这个片单还没同步到服务器，过一会儿再试';
+                    if (st === 401) return '登录状态失效了，重新登录后再试';
+                    return '没提交上，请稍后再试';
+                },
+                async _hotSubPost(op, body) {
+                    try {
+                        const r = await fetchT('/api/hot-playlists/' + op, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token: this.syncToken }, body))
+                        }, 15000);
+                        let d = {};
+                        try { d = (await r.json()) || {}; } catch (e) { }
+                        return { d, st: r.status };
+                    } catch (e) { return { d: { ok: false, error: 'network' }, st: 0 }; }
+                },
+                // 提交:点两下才交(App 里的 WebView 不一定弹得出 confirm)
+                async hotSubSend() {
+                    const l = this.plCur, s = this.hotSub;
+                    if (!l || !this.plCurMine || s.busy) return;
+                    if (l.items.length < 5) { s.err = '至少要有 5 部片子才能投稿'; return; }
+                    if (!s.confirm) {
+                        s.confirm = true;
+                        clearTimeout(this._hotSubT);
+                        this._hotSubT = setTimeout(() => { this.hotSub.confirm = false; }, 5000);
+                        return;
+                    }
+                    clearTimeout(this._hotSubT);
+                    Object.assign(s, { busy: true, err: '' });
+                    try {
+                        const { d, st } = await this._hotSubPost('submit', { id: l.id, tags: s.tags.slice(0, 3) });
+                        if (d.ok && d.sub) {
+                            Object.assign(s, { subs: [d.sub].concat(s.subs.filter(x => x.src !== l.id)), loaded: true, open: false, confirm: false });
+                            this.showMiniToast('📮 已提交，站长审核通过后会出现在首页「热门片单」');
+                            return;
+                        }
+                        Object.assign(s, { confirm: false, err: d.error === 'network' ? '网络异常，没提交上' : this._hotSubErr(d, st) });
+                    } finally { s.busy = false; }
+                },
+                async hotSubWithdraw() {
+                    const l = this.plCur, s = this.hotSub, cur = this.hotSubCur;
+                    if (!l || !cur || s.busy) return;
+                    if (!s.confirmW) {
+                        s.confirmW = true;
+                        clearTimeout(this._hotSubWT);
+                        this._hotSubWT = setTimeout(() => { this.hotSub.confirmW = false; }, 4000);
+                        return;
+                    }
+                    clearTimeout(this._hotSubWT);
+                    Object.assign(s, { busy: true, err: '', confirmW: false });
+                    try {
+                        const { d, st } = await this._hotSubPost('withdraw', { id: l.id });
+                        if (!d.ok) { s.err = d.error === 'network' ? '网络异常，请稍后再试' : this._hotSubErr(d, st); return; }
+                        s.subs = s.subs.filter(x => x.src !== l.id);
+                        this.showMiniToast(cur.status === 'approved' ? '已从热门片单撤下' : cur.status === 'pending' ? '已撤回投稿' : '已删掉投稿记录');
+                        if (cur.status === 'approved') this.loadHotPlaylists(true);
+                    } finally { s.busy = false; }
                 },
 
                 // ========== 📅 追更日历(TMDB 下一集播出日) ==========
@@ -26858,8 +27761,27 @@
                     if (inBox) { try { if (f && f.focus && f.isConnected !== false) f.focus({ preventScroll: true }); } catch (e) { } }
                 },
 
-                // 📮 求片
-                reqStatusText(s) { return ({ pending: '待处理', fulfilled: '已提供', rejected: '无法提供', need_info: '需补充信息' })[s] || s; },
+                // 📮 求片 / 📣 反馈中心(求片 + 播放问题 + 其他建议;服务器同一套 /api/requests 接口,kind 区分)
+                //   状态:pending 新 / processing 处理中 / need_info 需补充 / fulfilled 已提供(求片)·已解决 / rejected 无法提供(求片)·不处理
+                reqStatusText(s, kind) {
+                    const req = !kind || kind === 'request';
+                    return ({
+                        pending: req ? '待处理' : '已收到', processing: '处理中', need_info: '需补充信息',
+                        fulfilled: req ? '已提供' : '已解决', rejected: req ? '无法提供' : '暂不处理'
+                    })[s] || s;
+                },
+                fbKindText(k) { return ({ playback: '播放问题', other: '建议' })[k] || '求片'; },
+                fbCatText(c) { const x = this.fbCats.find(o => o.v === c); return x ? x.label : ''; },
+                fbClock(t) {
+                    t = Math.max(0, Math.floor(+t || 0));
+                    const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+                    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+                },
+                // 「我的反馈」里播放问题那一行的集数(服务器给的 ctx 是 JSON 字符串)
+                fbEpOf(r) {
+                    if (!r || !r.ctx) return '';
+                    try { const c = typeof r.ctx === 'string' ? JSON.parse(r.ctx) : r.ctx; return (c && c.ep) ? String(c.ep) : ''; } catch (e) { return ''; }
+                },
                 // 链接安全：只允许常见可点协议，挡掉 javascript:/data: 等(站长误粘或令牌泄露时的兜底)
                 safeLink(u) {
                     const s = String(u || '').trim();
@@ -26867,27 +27789,155 @@
                 },
                 openRequestModal(prefill) {
                     if (!this.requestsEnabled) return;  // 站长未配 ADMIN_TOKEN → 求片功能关闭
-                    this.reqForm = { name: (prefill || '').trim(), aka: '', year: '', cast: '', note: '' };
-                    this.reqRefillFromId = null;
-                    this.showRequestModal = true;
-                    if (this.syncToken) this.loadMyRequests();
+                    this.openFeedback('request');
+                    this.reqForm.name = (prefill || '').trim();
                 },
-                // need_info：从被退回的求片预填表单，让用户补充信息后重新提交(提交成功会删掉这条旧的)
+                // 打开反馈:kind 是预先选好的类型('' = 让用户自己选);ctx = 调用方先抓好的播放信息(齿轮菜单里点的:要先抓再退全屏),不给就现抓
+                openFeedback(kind, ctx) {
+                    if (!this.requestsEnabled) return;
+                    this.reqForm = { name: '', aka: '', year: '', cast: '', note: '' };
+                    this.reqRefillFromId = null;
+                    this.fbCat = '';
+                    this.fbCtx = (ctx && typeof ctx === 'object') ? ctx : this._fbSnapshot();
+                    this.reqKind = !this.feedbackOn ? 'request' : ['request', 'playback', 'other'].includes(kind) ? kind : '';   // 反馈中心关着 = 只有求片
+                    this.showRequestModal = true;
+                    this.loadMyRequests();
+                },
+                fbSetKind(k) { this.reqKind = k; },
+                // 没登录时的本机反馈键(随机 32 位;服务器只存它的哈希)。create=false 时没有就返回 ''(只是看「我的反馈」不用生成)
+                _fbAnonKey(create) {
+                    try {
+                        let k = localStorage.getItem('donggua_fb_anon') || '';
+                        if (/^[A-Za-z0-9_-]{16,64}$/.test(k)) return k;
+                        if (!create) return '';
+                        const a = new Uint8Array(16);
+                        (window.crypto || window.msCrypto).getRandomValues(a);
+                        k = Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+                        localStorage.setItem('donggua_fb_anon', k);
+                        return k;
+                    } catch (e) { return ''; }
+                },
+                // 这台设备是什么(给站长复现用):「手机 · iOS Safari」这种
+                _fbDevice() {
+                    const ua = navigator.userAgent || '';
+                    const touch = (navigator.maxTouchPoints || 0) > 1;
+                    let os = /iPad/.test(ua) || (/Macintosh/.test(ua) && touch) ? 'iPad' : /iPhone|iPod/.test(ua) ? 'iPhone'
+                        : /Android/.test(ua) ? (/Mobile/.test(ua) ? '安卓手机' : '安卓平板 / 电视') : /Windows/.test(ua) ? 'Windows'
+                        : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux/.test(ua) ? 'Linux' : '其他';
+                    const br = /MicroMessenger/i.test(ua) ? '微信' : /QQ\//.test(ua) ? 'QQ' : /EdgA?\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera'
+                        : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+                    return (this.isNativeApp ? 'App · ' : '') + os + (br ? ' · ' + br : '');
+                },
+                // 打开反馈那一刻的播放信息(只读,不碰播放;读不到的项就不写)。不在播放页时只带设备 / 浏览器这些
+                _fbSnapshot() {
+                    const o = {};
+                    try {
+                        const g = this.currentGroup, s = this.currentSource;
+                        if (this.showDetail && g && g.name) {
+                            o.title = String(g.name);
+                            if (g._isLive) o.live = true;
+                            const eps = this.episodeList || [];
+                            const i = eps.findIndex(e => e && e.url === this.currentUrl);
+                            if (i >= 0) { o.ep = String(eps[i].name || ''); o.epIdx = i + 1; }
+                            if (eps.length) o.epTotal = eps.length;
+                            if (s) {
+                                o.line = String(s.site_name || '');
+                                o.site = String(s.site_key || s.key || '');
+                                try { o.res = this.srcResLabel(s) || ''; } catch (e) { }
+                            }
+                            if (this.currentUrl) o.url = String(this.currentUrl);
+                            const P = (typeof dp !== 'undefined' && dp) ? dp : null, v = P && P.video;
+                            if (v) {
+                                o.t = Math.round((+v.currentTime || 0) * 10) / 10;
+                                if (Number.isFinite(v.duration) && v.duration > 0) o.dur = Math.round(v.duration);
+                                if (v.videoWidth) { o.w = v.videoWidth; o.h = v.videoHeight; }
+                                o.rs = v.readyState; o.ns = v.networkState; o.paused = !!v.paused; o.muted = !!v.muted; o.vol = Math.round((+v.volume || 0) * 100) / 100;
+                                if (v.error) o.err = String((v.error.code || '') + ' ' + (v.error.message || '')).trim();
+                                try {
+                                    const b = v.buffered, ct = v.currentTime;
+                                    for (let k = 0; k < b.length; k++) if (b.start(k) <= ct + 0.5 && b.end(k) >= ct) { o.buf = Math.round((b.end(k) - ct) * 10) / 10; break; }
+                                } catch (e) { }
+                                const h = P.plugins && P.plugins.hls;
+                                if (h) {
+                                    o.chan = 'hls.js';
+                                    try {
+                                        const lv = h.levels && h.levels[h.currentLevel >= 0 ? h.currentLevel : h.loadLevel];
+                                        const cd = (lv && (lv.videoCodec || (lv.attrs && lv.attrs.CODECS))) || h._dgVCodec || '';
+                                        if (cd) o.info = ((typeof dgCodecName === 'function' && dgCodecName(cd)) || String(cd)).slice(0, 60);
+                                    } catch (e) { }
+                                } else {
+                                    const src = String(v.currentSrc || v.src || '');
+                                    o.chan = /\.mp4(\?|$)/i.test(src) ? 'MP4' : src ? '原生 HLS' : '';
+                                }
+                                try { if (P.danmaku) o.dm = (P.danmaku.dan || []).length; } catch (e) { }
+                            }
+                            try { if (typeof dmTime !== 'undefined' && dmTime && dmTime.offset) o.dmOff = +dmTime.offset; } catch (e) { }
+                            try {
+                                const a = window.adClipSkip && window.adClipSkip.status && window.adClipSkip.status();
+                                if (a && typeof a === 'object') o.adcut = String(a.channel || '') + (a.enabled === false ? ' · 跳广告关' : '') + (a.actions ? ' · 跳过 ' + (Array.isArray(a.actions) ? a.actions.length : a.actions) + ' 次' : '');
+                            } catch (e) { }
+                        }
+                    } catch (e) { }
+                    try {
+                        o.ua = navigator.userAgent || '';
+                        o.dev = this._fbDevice();
+                        o.scr = (screen.width || 0) + '×' + (screen.height || 0) + '@' + (Math.round((window.devicePixelRatio || 1) * 10) / 10) + 'x';
+                        const c = navigator.connection; if (c && c.effectiveType) o.net = String(c.effectiveType) + (c.saveData ? ' 省流量' : '');
+                        o.lang = navigator.language || '';
+                        try { o.tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { }
+                        const de = document.documentElement;
+                        o.theme = [de.getAttribute('data-style'), de.getAttribute('data-tone')].filter(Boolean).join(' / ');
+                        o.page = (location.pathname + location.search).slice(0, 300);
+                        o.logged = !!this.syncToken;
+                        o.at = Date.now();
+                    } catch (e) { }
+                    return o;
+                },
+                // 「需补充」:把那一条预填回表单,用户补充后重新提交(提交成功会删掉这条旧的);播放问题沿用当时的播放信息
                 refillRequest(r) {
+                    const k = r.kind || 'request';
+                    this.reqKind = k;
                     this.reqForm = { name: r.name || '', aka: r.aka || '', year: r.year || '', cast: r.cast_info || '', note: r.note || '' };
+                    if (k !== 'request') {
+                        this.fbCat = r.category || '';
+                        let c = null;
+                        try { c = typeof r.ctx === 'string' ? JSON.parse(r.ctx) : r.ctx; } catch (e) { }
+                        this.fbCtx = (c && typeof c === 'object') ? c : this._fbSnapshot();
+                    }
                     this.reqRefillFromId = r.id || null;
-                    const panel = document.querySelector('.req-modal .req-form');
-                    if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    this.$nextTick(() => {
+                        const panel = document.querySelector('.req-modal .req-form');
+                        if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    });
+                },
+                // 登录了用令牌;没登录用本机反馈键(没有就生成)。返回 null = 交不了(整站登录墙)
+                _fbAuth(create) {
+                    if (this.syncToken) return { token: this.syncToken };
+                    const anon = this._fbAnonKey(create);
+                    return anon ? { anon } : null;
                 },
                 async submitRequest() {
-                    if (!this.syncToken || !this.reqForm.name.trim() || this.reqSubmitting) return;
+                    const kind = this.reqKind || 'request';
+                    const f = this.reqForm;
+                    if (this.reqSubmitting) return;
+                    if (kind === 'request' && !f.name.trim()) return;
+                    if (kind === 'playback' && (!this.fbCat || !((this.fbCtx && this.fbCtx.title) || f.name.trim()))) return;
+                    if (kind === 'other' && f.note.trim().length < 2) return;
+                    const auth = (this.syncToken || this.feedbackAnon) ? this._fbAuth(true) : null;
+                    if (!auth) { this.showRequestModal = false; if (this.promptLogin) this.promptLogin(); return; }
                     this.reqSubmitting = true;
                     try {
                         const label = localStorage.getItem('emax_auth_type') === 'v2board' ? (localStorage.getItem('emax_v2board_email') || '') : '';
-                        const f = this.reqForm;
+                        const body = Object.assign({ kind, note: f.note, label }, auth);
+                        if (kind === 'request') Object.assign(body, { name: f.name.trim(), aka: f.aka, year: f.year, cast: f.cast });
+                        else {
+                            const ctx = Object.assign({}, this.fbCtx || {});
+                            if (kind === 'playback') { body.name = (ctx.title || f.name || '').trim(); body.category = this.fbCat; }
+                            body.ctx = ctx;
+                        }
                         const r = await fetch('/api/requests', {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ token: this.syncToken, name: f.name.trim(), aka: f.aka, year: f.year, cast: f.cast, note: f.note, label })
+                            body: JSON.stringify(body)
                         }).then(r => r.json());
                         if (r.ok) {
                             // need_info 补充重提：删掉来源的那条旧记录，避免同片堆积
@@ -26895,37 +27945,49 @@
                                 try {
                                     await fetch('/api/requests/cancel', {
                                         method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({ token: this.syncToken, id: this.reqRefillFromId })
+                                        body: JSON.stringify(Object.assign({ id: this.reqRefillFromId }, auth))
                                     });
                                 } catch (e) { }
                                 this.reqRefillFromId = null;
                             }
                             this.reqForm = { name: '', aka: '', year: '', cast: '', note: '' };
+                            this.fbCat = '';
                             await this.loadMyRequests();
-                            if (this.showMiniToast) this.showMiniToast('✅ 求片已提交，处理后会在「我的求片」给出结果');
-                            // 🔔 「求片有结果时通知你？」:等求片弹窗关掉、toast 消失后再弹(不叠在弹窗上)
-                            try { this._pushAskQueue('req'); } catch (e) { }
+                            if (this.showMiniToast) this.showMiniToast(kind === 'request' ? '✅ 求片已提交，处理后会在「我的求片」给出结果' : '✅ 收到了，谢谢！处理结果会显示在「我的反馈」里');
+                            // 🔔 「有结果时通知你？」:等弹窗关掉、toast 消失后再弹(不叠在弹窗上);没登录没有推送
+                            if (this.syncToken) { try { this._pushAskQueue('req'); } catch (e) { } }
                         } else { alert('提交失败: ' + (r.error || '')); }
                     } catch (e) { alert('提交失败，请重试'); }
                     this.reqSubmitting = false;
                 },
                 async cancelRequest(r) {
-                    if (!this.syncToken || !r || !r.id) return;
-                    if (!confirm('撤销这条求片？')) return;
+                    const auth = this._fbAuthBoth();
+                    if (!auth || !r || !r.id) return;
+                    if (!confirm('撤销这条' + ((r.kind || 'request') === 'request' ? '求片' : '反馈') + '？')) return;
                     try {
                         const res = await fetch('/api/requests/cancel', {
                             method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ token: this.syncToken, id: r.id })
+                            body: JSON.stringify(Object.assign({ id: r.id }, auth))
                         }).then(r => r.json());
                         if (res.ok) await this.loadMyRequests();
                     } catch (e) { alert('撤销失败，请重试'); }
                 },
+                // 看「我的反馈」/ 撤销:登录了带令牌,这台设备以前没登录时交过的(本机反馈键)也一起带上
+                _fbAuthBoth() {
+                    const o = {};
+                    if (this.syncToken) o.token = this.syncToken;
+                    const anon = this._fbAnonKey(false);
+                    if (anon) o.anon = anon;
+                    return (o.token || o.anon) ? o : null;
+                },
                 // 401 不清空列表:点「求片有结果了」推送进来的那次加载会先打开求片(?requests=1),可能早于 initHistorySync 确认登录;
                 //   确认后 initHistorySync 会重拉
                 async loadMyRequests() {
-                    if (!this.syncToken) return;
+                    const auth = this._fbAuthBoth();
+                    if (!auth) return;
                     try {
-                        const res = await fetch(`/api/requests/mine?token=${encodeURIComponent(this.syncToken)}`);
+                        const qs = new URLSearchParams(auth).toString();
+                        const res = await fetch('/api/requests/mine?' + qs);
                         if (!res.ok) return;
                         const r = await res.json();
                         this.myRequests = (r && r.requests) || [];
@@ -31894,8 +32956,16 @@
                                 {
                                     const iconsRight = dplayerContainer.querySelector('.dplayer-icons-right');
                                     const v0 = dp.video;
-                                    const pipSupported = !!(document.pictureInPictureEnabled ||
-                                        (v0 && typeof v0.webkitSetPresentationMode === 'function'));
+                                    // 只认系统【真的允许】的画中画:标准接口看 pictureInPictureEnabled;苹果老接口要问 webkitSupportsPresentationMode,
+                                    //   不能只看 webkitSetPresentationMode 这个函数在不在 —— iPhone 加到主屏幕的网页 / 不放行画中画的 App 内浏览器里
+                                    //   函数照样在,硬调没有反应或卡在系统过渡层上
+                                    const pipMode = (v) => {
+                                        if (!v) return '';
+                                        if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === 'function') return 'std';
+                                        try { if (typeof v.webkitSupportsPresentationMode === 'function' && v.webkitSupportsPresentationMode('picture-in-picture')) return 'webkit'; } catch (e) { }
+                                        return '';
+                                    };
+                                    const pipSupported = !!pipMode(v0);
                                     if (pipSupported && iconsRight && !iconsRight.querySelector('.dplayer-pip-icon')) {
                                         const pipHtml = `
                                             <div class="dplayer-icon dplayer-pip-icon" data-balloon="画中画" data-balloon-pos="up">
@@ -31915,11 +32985,40 @@
                                             const v = dp && dp.video;
                                             if (!v) return;
                                             try {
-                                                if (document.pictureInPictureEnabled) {
+                                                const mode = pipMode(v);
+                                                if (mode === 'std') {
                                                     if (document.pictureInPictureElement) await document.exitPictureInPicture();
-                                                    else await v.requestPictureInPicture();
-                                                } else if (typeof v.webkitSetPresentationMode === 'function') {
+                                                    else {
+                                                        // 全屏(含网页全屏)里先退出全屏、等退完再开画中画:安卓 Chrome 在全屏里开画中画,随后全屏一退,
+                                                        //   它自己的画中画页面就卡在整屏白、缩不成小窗(2026-12-08 Pixel 实报;模拟器 Chrome 156 复现,
+                                                        //   顶层是没进画中画模式的 PictureInPictureActivity)。先退全屏再开 → 小窗正常、页面回竖屏
+                                                        const fsNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+                                                        let inWeb = false;
+                                                        try { inWeb = !!(dp.fullScreen && dp.fullScreen.isFullScreen('web')); } catch (er) { }
+                                                        const inFs = fsNow();
+                                                        if (inFs || inWeb) {
+                                                            const exited = inFs ? new Promise((res) => {
+                                                                const h = () => { document.removeEventListener('fullscreenchange', h); document.removeEventListener('webkitfullscreenchange', h); res(); };
+                                                                document.addEventListener('fullscreenchange', h);
+                                                                document.addEventListener('webkitfullscreenchange', h);
+                                                                setTimeout(h, 1000);
+                                                            }) : null;
+                                                            try { if (inFs) dp.fullScreen.cancel('browser'); } catch (er) { }
+                                                            try { if (inWeb) dp.fullScreen.cancel('web'); } catch (er) { }
+                                                            try { if (inFs && fsNow()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex) { const p = ex.call(document); if (p && p.catch) p.catch(() => { }); } } } catch (er) { }
+                                                            if (exited) await exited;
+                                                        }
+                                                        try { await v.requestPictureInPicture(); }
+                                                        catch (er) {
+                                                            // 个别浏览器等完退全屏就不认这次点击了:已经退出全屏,让用户再点一次
+                                                            if (inFs && er && er.name === 'NotAllowedError' && !document.pictureInPictureElement) { if (dp.notice) dp.notice('已退出全屏,请再点一次画中画'); return; }
+                                                            throw er;
+                                                        }
+                                                    }
+                                                } else if (mode === 'webkit') {
                                                     v.webkitSetPresentationMode(v.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+                                                } else if (dp && dp.notice) {
+                                                    dp.notice('当前浏览器不支持画中画');
                                                 }
                                             } catch (err) {
                                                 if (dp && dp.notice) dp.notice('画中画不可用' + (err && err.message ? ': ' + err.message : ''));
@@ -31960,11 +33059,23 @@
                                         if (anchor) anchor.insertAdjacentHTML('afterend', html);
                                         else settingPanel.insertAdjacentHTML('beforeend', html);
                                         const fxRow = settingPanel.querySelector('.dg-fx-row');
+                                        // 🌅 HDR 效果:紧跟画质增强一行;两个二选一(开一个就把另一个关掉);iPhone / iPad / Safari 不显示(见 videoHdr.can)
+                                        if (fxRow && videoHdr.can()) fxRow.insertAdjacentHTML('afterend', `<div class="dplayer-setting-item dg-fx-row dg-hdr-row" data-dg="hdr"><span class="dplayer-label">HDR 效果</span><span class="dg-mob-toggle ${videoHdr.effOn() ? 'on' : ''}"></span></div>`);
+                                        const hdrRow = settingPanel.querySelector('.dg-hdr-row');
+                                        const mark = (row, on) => { const k = row && row.querySelector('.dg-mob-toggle'); if (k) k.classList.toggle('on', on); };
                                         if (fxRow) fxRow.addEventListener('click', (e) => {
                                             e.stopPropagation();   // 开关行不关菜单,也别冒泡到 #dplayer 的点击监听
                                             const on = !videoFx.on();
+                                            if (on && videoHdr.on()) { videoHdr.set(false); mark(hdrRow, false); }
                                             videoFx.set(on);
-                                            const k = fxRow.querySelector('.dg-mob-toggle'); if (k) k.classList.toggle('on', on);
+                                            mark(fxRow, on);
+                                        });
+                                        if (hdrRow) hdrRow.addEventListener('click', (e) => {
+                                            e.stopPropagation();
+                                            const on = !videoHdr.effOn();
+                                            if (on && videoFx.on()) { videoFx.set(false); mark(fxRow, false); }
+                                            videoHdr.set(on);
+                                            mark(hdrRow, on);
                                         });
                                     }
                                     videoFx.apply();
@@ -32068,6 +33179,30 @@
                                                 }
                                             } catch (err) { console.warn('[播放器] 手机设置项执行失败:', key, err && err.message); }
                                         }));
+                                    }
+                                }
+
+                                // 📣 反馈问题:齿轮菜单一行(电脑、手机都有;站长开了求片 / 反馈才有)。点了先抓这一刻的播放信息,收起菜单、
+                                //    退出全屏(反馈弹窗在页面上,全屏里看不见),再打开反馈(播放问题)。放在线路信息那一行前面(dgPlayerCtl 把它挂在最后)
+                                {
+                                    const sp = dplayerContainer.querySelector('.dplayer-setting-origin-panel');
+                                    if (sp && this.requestsEnabled && this.feedbackOn && !sp.querySelector('.dg-fb-row')) {
+                                        sp.insertAdjacentHTML('beforeend', '<div class="dplayer-setting-item dg-fx-row dg-fb-row" data-dg="feedback"><span class="dplayer-label">反馈问题</span><span class="dg-mob-arrow">›</span></div>');
+                                        const fbRow = sp.querySelector('.dg-fb-row');
+                                        if (fbRow) fbRow.addEventListener('click', (e) => {
+                                            e.stopPropagation();
+                                            const ctx = this._fbSnapshot();
+                                            try {
+                                                const sb = dplayerContainer.querySelector('.dplayer-setting-box');
+                                                if (sb) sb.classList.remove('dplayer-setting-box-open');
+                                                const mask = dplayerContainer.querySelector('.dplayer-mask');
+                                                if (mask) mask.classList.remove('dplayer-mask-show');
+                                                if (dp && dp.controller) dp.controller.disableAutoHide = false;
+                                            } catch (er) { }
+                                            try { if (dp && dp.fullScreen && dp.fullScreen.isFullScreen('web')) dp.fullScreen.cancel('web'); } catch (er) { }
+                                            try { if (dp && dp.fullScreen && dp.fullScreen.isFullScreen('browser')) dp.fullScreen.cancel('browser'); } catch (er) { }
+                                            this.openFeedback('playback', ctx);
+                                        });
                                     }
                                 }
 
