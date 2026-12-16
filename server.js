@@ -50,6 +50,8 @@ try { kazumi = require('./lib/kazumi'); } catch (e) { console.warn('[Kazumi] 模
 let siteProfiles = null;
 let relevance = null;   // 🔎 搜索结果相关度(见 lib/search-relevance):资源站顺带返回的不相干片子不发给前端
 try { relevance = require('./lib/search-relevance'); } catch (e) { console.warn('[Relevance] 模块加载失败,搜索结果不过滤:', e.message); }
+let toHans = (s) => s;   // 🈶 繁体搜索词 → 简体(见 lib/title-fix/hans.js):资源站片名基本都是简体
+try { toHans = require('./lib/title-fix/hans').toHans; } catch (e) { console.warn('[Hans] 模块加载失败,繁体词照原样搜:', e.message); }
 try { siteProfiles = require('./lib/site-profiles'); } catch (e) { console.warn('[SiteProfiles] 模块加载失败,线路徽章已禁用:', e.message); }
 function profOf(site) {
     if (!siteProfiles) return undefined;   // undefined → JSON 里直接没有 site_profile 字段,前端回退 /api/sites 的 profiles 表
@@ -2887,7 +2889,8 @@ const fbIpHash = (req) => crypto.createHash('sha256').update('fbip|' + ADMIN_TOK
 const FB_CTX_KEYS = {
     title: 200, ep: 100, epIdx: 0, epTotal: 0, line: 100, site: 80, res: 20, w: 0, h: 0, t: 0, dur: 0, url: 1000, chan: 30, info: 120,
     err: 200, rs: 0, ns: 0, buf: 0, paused: 0, muted: 0, amute: 0, vol: 0, dm: 0, dmOff: 0, adcut: 60, ua: 400, dev: 40, scr: 40, net: 20,
-    lang: 20, tz: 60, theme: 40, sw: 40, page: 300, app: 40, logged: 0, at: 0, live: 0
+    lang: 20, tz: 60, theme: 40, sw: 40, page: 300, app: 40, logged: 0, at: 0, live: 0,
+    sk: 0, rate: 0, bufr: 80, fr: 0, cast: 0, pm: 30, clk: 60   // 查「卡在 0 秒」:拖动中 / 倍速 / 缓冲区间 / 已解帧数 / 投屏 / 全屏画中画 / 原生时钟冻住
 };
 function fbCleanCtx(c) {
     if (!c || typeof c !== 'object' || Array.isArray(c)) return '';
@@ -4728,10 +4731,13 @@ app.get('/api/danmaku/cands', async (req, res) => {
 // 2. 搜索 API - SSE 流式版本 (GET, 用于实时搜索)
 // 支持智能多关键词搜索：自动生成关键词变体提高搜索命中率
 app.get('/api/search', async (req, res) => {
-    const keyword = req.query.wd;
+    const rawKeyword = typeof req.query.wd === 'string' ? req.query.wd : '';
     const originalTitle = req.query.original || '';  // 可选：原始标题（如英文名）
     const stream = req.query.stream === 'true';
     const smartSearch = req.query.smart !== 'false';  // 默认启用智能搜索
+    // 🈶 繁体词(慶餘年)换成简体(庆余年)去搜,登录没登录、网页电视都一样;词里没有简体不用的繁体字就原样。
+    //    指定了一个站的(refreshEpisodes 按存下来的片名找 vod_id)不换:那个站的片名可能本来就是繁体
+    const keyword = req.query.site_key ? rawKeyword : toHans(rawKeyword);
 
     if (!keyword) {
         return res.status(400).json({ error: 'Missing keyword' });
@@ -4819,6 +4825,9 @@ app.get('/api/search', async (req, res) => {
         }
     }
 
+    // 🈶 繁体换成了简体:原词也搜一遍(少数站片名就是繁体);没登录只搜换过的,和以前一样一个词
+    if (keyword !== rawKeyword && smartSearch && !lite && !searchKeywords.includes(rawKeyword)) searchKeywords.push(rawKeyword);
+
     // 🔤 打错字:原词和它的变体在片库里一部都对不上 → 最像的那部插在原词后面一起搜(原词照搜:片库外的站可能有)
     let fix = null;
     if (titleFix && smartSearch && !lite && req.query.fix === '1') {
@@ -4838,7 +4847,9 @@ app.get('/api/search', async (req, res) => {
     const relK = relevance ? relevance.keywords(keyword, originalTitle, searchKeywords) : [];
     const sseSend = (items) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(items)}\n\n`); };
     const gate = relevance ? relevance.createGate({ K: relK, send: sseSend }) : { push: (k, items) => sseSend(items), end() { } };
-    if (fix) res.write(`event: fix\ndata: ${JSON.stringify({ from: keyword, to: fix.to, title: fix.title, how: fix.how })}\n\n`);
+    // 🈶 繁体换成简体搜的:告诉前端实际搜的词(结果排序按它认「片名就是搜的词」那部),界面不提示
+    if (keyword !== rawKeyword) res.write(`event: hans\ndata: ${JSON.stringify({ from: rawKeyword, to: keyword })}\n\n`);
+    if (fix) res.write(`event: fix\ndata: ${JSON.stringify({ from: rawKeyword, to: fix.to, title: fix.title, how: fix.how })}\n\n`);
     // 没登录降级了:告诉前端只搜了几个站
     if (lite) res.write(`event: lite\ndata: ${JSON.stringify({ sites: sites.length, total: siteTotal })}\n\n`);
 
