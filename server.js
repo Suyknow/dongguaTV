@@ -2,6 +2,8 @@
 if (!process.env.VERCEL) {
     require('dotenv').config();
 }
+// 照着示例抄、没换掉的占位 key(your_api_key…)当没填:首页改用豆瓣,而不是拿它去问 TMDB 全是 401
+if (/^your_api_key/i.test(process.env.TMDB_API_KEY || '')) process.env.TMDB_API_KEY = '';
 
 const express = require('express');
 const axios = require('axios');
@@ -170,6 +172,25 @@ const LIVE_M3U_EXTRA = (process.env['LIVE_M3U_EXTRA'] || '').split(',').map(s =>
 // 布尔型环境变量：0/false/no/off/空 都算"未开启"——JS 里 "0"/"false" 是 truthy，
 // 用户把 LIVE_TV_DISABLED=0 当"不禁用"填时曾把整个直播关掉(线上事故:首页直播频道消失)。
 const envFlag = (name) => { const v = String(process.env[name] ?? '').trim().toLowerCase(); return v !== '' && v !== '0' && v !== 'false' && v !== 'no' && v !== 'off'; };
+// 🎬 TMDB 两个官方域名 + 站长的反代自动切换(见 lib/tmdb-host):服务器在国内也能直连,不用先搭反代。
+//    SERVER_IN_CHINA=true:配了 TMDB_PROXY_URL 时,服务器自己的请求一律先走反代
+const SERVER_IN_CHINA = envFlag('SERVER_IN_CHINA');
+const tmdbHost = require('./lib/tmdb-host').createTmdbHost({
+    http: axios, key: () => process.env.TMDB_API_KEY, proxyUrl: () => process.env['TMDB_PROXY_URL'],
+    log: (m) => console.log('[TMDB]', m),
+});
+// 🚦 问豆瓣的唯一出口(见 lib/douban-gate):「相关推荐」和「首页用豆瓣」共用一个限速
+const doubanGate = require('./lib/douban-gate').createDoubanGate({
+    httpGet: (url, o) => axios.get(url, { headers: o.headers, timeout: o.timeout, maxRedirects: 0, maxContentLength: 4 * 1024 * 1024 }),
+    log: (m) => console.log('[豆瓣]', m),
+});
+// 🏠 首页的轮播和榜单用 TMDB 还是豆瓣(见 lib/home-douban):站长后台「概览」页能切,HOME_SOURCE=tmdb|douban 是默认;没配 TMDB_API_KEY = 豆瓣
+const homeDouban = require('./lib/home-douban').createHomeDouban({
+    http: axios, gate: doubanGate, hasTmdb: () => !!process.env.TMDB_API_KEY, env: () => process.env.HOME_SOURCE,
+    db: () => (cacheManager.type === 'sqlite' ? cacheManager.db : null),
+    cacheGet: (k) => cacheManager.get('detail', k), cacheSet: (k, v, ttl) => cacheManager.set('detail', k, v, ttl),
+    log: (m) => console.log('[豆瓣首页]', m),
+});
 const LIVE_TV_ENABLED = !envFlag('LIVE_TV_DISABLED');
 // LIVE_M3U_DISABLE=1：关掉所有内置上游(vbskycn/iptv-org/国际)，只用 LIVE_M3U_EXTRA 自定义源。
 const LIVE_BUILTIN = !envFlag('LIVE_M3U_DISABLE');
@@ -335,26 +356,17 @@ function isMainlyEnglish(text) {
  * @returns {Promise<string[]>} - 找到的中文标题数组
  */
 async function fetchChineseTitleFromTMDB(englishTitle) {
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
-    const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-    if (!TMDB_API_KEY) return [];
-
-    // 构建 TMDB API 基础 URL（支持代理）
-    // cloudflare-tmdb-proxy.js 需要 /api/3/ 前缀
-    const TMDB_BASE = TMDB_PROXY_URL
-        ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 代理需要 /api/3 前缀
-        : 'https://api.themoviedb.org/3';
+    if (!process.env.TMDB_API_KEY) return [];
 
     try {
         // 先用英文搜索找到影片 ID
-        const searchUrl = `${TMDB_BASE}/search/multi?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(englishTitle)}&language=en-US`;
-        const searchResponse = await axios.get(searchUrl, { timeout: 8000 });
+        const found = await tmdbHost.get('/search/multi', { query: englishTitle, language: 'en-US' }, { timeout: 8000, proxyFirst: true });
 
-        if (!searchResponse.data.results || searchResponse.data.results.length === 0) {
+        if (!found.results || found.results.length === 0) {
             return [];
         }
 
-        const firstResult = searchResponse.data.results[0];
+        const firstResult = found.results[0];
         const mediaType = firstResult.media_type;  // movie 或 tv
         const id = firstResult.id;
 
@@ -363,11 +375,10 @@ async function fetchChineseTitleFromTMDB(englishTitle) {
         }
 
         // 用中文语言获取详情，TMDB 会返回中文标题
-        const detailUrl = `${TMDB_BASE}/${mediaType}/${id}?api_key=${TMDB_API_KEY}&language=zh-CN`;
-        const detailResponse = await axios.get(detailUrl, { timeout: 8000 });
+        const detail = await tmdbHost.get(`/${mediaType}/${id}`, { language: 'zh-CN' }, { timeout: 8000, proxyFirst: true });
 
         const chineseTitles = [];
-        const chineseTitle = detailResponse.data.title || detailResponse.data.name;
+        const chineseTitle = detail.title || detail.name;
 
         if (chineseTitle && chineseTitle !== englishTitle) {
             chineseTitles.push(chineseTitle);
@@ -376,11 +387,10 @@ async function fetchChineseTitleFromTMDB(englishTitle) {
 
         // 尝试获取更多别名（alternative_titles）- 使用较短超时，失败不影响主流程
         try {
-            const altUrl = `${TMDB_BASE}/${mediaType}/${id}/alternative_titles?api_key=${TMDB_API_KEY}`;
-            const altResponse = await axios.get(altUrl, { timeout: 5000 });
+            const altData = await tmdbHost.get(`/${mediaType}/${id}/alternative_titles`, null, { timeout: 5000, proxyFirst: true });
 
             // 电影用 titles，电视剧用 results
-            const alternatives = altResponse.data.titles || altResponse.data.results || [];
+            const alternatives = altData.titles || altData.results || [];
 
             // 查找中文地区的别名 (CN, TW, HK)
             for (const alt of alternatives) {
@@ -1021,7 +1031,7 @@ const apiLimiter = rateLimit({
         // 图片代理请求不限流（前端有大量图片）
         if (req.path.startsWith('/api/tmdb-image/')) return true;
         // TMDB 代理请求不限流
-        if (req.path === '/api/tmdb-proxy') return true;
+        if (req.path === '/api/tmdb-proxy' || req.path === '/api/home/douban') return true;
         return false;
     }
 });
@@ -1470,12 +1480,8 @@ app.post('/api/voice/transcribe', voiceLimiter, async (req, res) => {
 //    站长后台选了模型就按后台的(每次请求现取,改了不用重启)
 const AI_FIND_ENABLED = cfAi.enabled() && !envFlag('AI_FIND_DISABLE');
 async function tmdbGetServer(p, params) {
-    const key = process.env.TMDB_API_KEY;
-    if (!key) return null;
-    const proxy = process.env['TMDB_PROXY_URL'];
-    const base = proxy ? `${proxy.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-    const r = await axios.get(base + p, { params: Object.assign({ api_key: key }, params), timeout: 6000 });
-    return r.data;
+    if (!process.env.TMDB_API_KEY) return null;
+    return tmdbHost.get(p, params, { timeout: 6000, proxyFirst: true });
 }
 const aiFind = AI_FIND_ENABLED ? require('./lib/ai-find').createAiFind({
     ai: cfAi,
@@ -1707,13 +1713,9 @@ async function renderSharePage(req, res, rawName) {
     let poster = `${siteUrl}/icon.png`;
     // 尽力用 TMDB 搜一张海报作为卡片大图（失败/超时则用站点图标，不阻塞）
     try {
-        const TMDB_API_KEY = process.env.TMDB_API_KEY;
-        if (TMDB_API_KEY && name) {
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-            const base = (TMDB_PROXY_URL && serverInChina) ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-            const r = await axios.get(`${base}/search/multi`, { params: { api_key: TMDB_API_KEY, language: 'zh-CN', query: name }, timeout: 2500 });
-            const hit = ((r.data && r.data.results) || []).find(x => x.poster_path || x.backdrop_path);
+        if (process.env.TMDB_API_KEY && name) {
+            const d = await tmdbHost.get('/search/multi', { language: 'zh-CN', query: name }, { timeout: 2500, proxyFirst: SERVER_IN_CHINA });
+            const hit = (d.results || []).find(x => x.poster_path || x.backdrop_path);
             if (hit) poster = `https://image.tmdb.org/t/p/w500${hit.poster_path || hit.backdrop_path}`;
         }
     } catch (e) { /* 忽略，用站点图标 */ }
@@ -2377,6 +2379,8 @@ app.get('/api/config', (req, res) => {
     res.json({
         tmdb_api_key: process.env.TMDB_API_KEY,
         tmdb_proxy_url: process.env['TMDB_PROXY_URL'],
+        // 🏠 首页的轮播和榜单用谁的:'tmdb' / 'douban'(douban = 前端改问 /api/home/douban)
+        home_source: homeDouban.source(),
         // CORS 代理 URL（用于中转无法直接访问的资源站 API）。cors_proxy_url=主代理(向后兼容);
         // cors_proxy_urls=全部代理(前端故障时轮换到备用 worker)
         cors_proxy_url: member ? (CORS_PROXY_URL || null) : null,
@@ -3108,6 +3112,10 @@ app.get('/api/requests/mine', (req, res) => {
     } catch (e) { res.status(500).json({ error: 'Database error' }); }
 });
 
+// 🏠 首页用豆瓣:GET /api/home/douban?row=&page=;站长切换 GET / POST /api/admin/home-source { source: 'tmdb' | 'douban' | null }(见 lib/home-douban)
+homeDouban.registerRoutes(app, { adminOk: (req) => adminTokenMatch(req.headers['x-admin-token'] || (req.body && req.body.admin)) });
+if (!process.env.VERCEL) homeDouban.start();
+
 // 📣 站长:反馈中心开关 —— GET 看现状;POST { enabled: true | false | null }(null = 回到默认)
 function feedbackState() {
     const v = feedbackSaved();
@@ -3262,8 +3270,7 @@ app.get('/api/tmdb-proxy', async (req, res) => {
 
     if (!tmdbPath) return res.status(400).json({ error: 'Missing path' });
 
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
-    if (!TMDB_API_KEY) return res.status(500).json({ error: 'API Key not configured' });
+    if (!process.env.TMDB_API_KEY) return res.status(500).json({ error: 'API Key not configured' });
 
     // 构建唯一的缓存 Key (排序参数以确保 Key 稳定)
     const sortedParams = Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&');
@@ -3276,34 +3283,15 @@ app.get('/api/tmdb-proxy', async (req, res) => {
     }
 
     try {
-        // 判断是否来自中国大陆（支持 X-Client-Public-IP 头和私有 IP 检测）
-        const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-
-        // 只有配置了代理 URL 且用户来自中国大陆时，才使用代理
-        let useProxy = false;
-        if (TMDB_PROXY_URL) {
-            useProxy = await isChineseIP(req);
-        }
-
-        const TMDB_BASE = useProxy
-            ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 代理需要 /api/3 前缀
-            : 'https://api.themoviedb.org/3';  // 海外用户直连官方 API
+        // 配了反代时:服务器在国内,或者访客来自大陆(支持 X-Client-Public-IP 头和私有 IP 检测),先走反代;不通再换官方域名(见 lib/tmdb-host)
+        const proxyFirst = !!process.env['TMDB_PROXY_URL'] && (SERVER_IN_CHINA || await isChineseIP(req));
 
         // tmdbPath 格式如 /trending/all/week, /discover/movie 等
-        const finalUrl = `${TMDB_BASE}${tmdbPath}`;
-
-        const response = await axios.get(finalUrl, {
-            params: {
-                ...params,
-                api_key: TMDB_API_KEY,
-                language: 'zh-CN'
-            },
-            timeout: 15000  // 增加超时时间到 15 秒（代理可能较慢）
-        });
+        const data = await tmdbHost.get(String(tmdbPath), { ...params, language: 'zh-CN' }, { timeout: 15000, proxyFirst });
 
         // 缓存结果
-        cacheManager.set('detail', cacheKey, response.data, tmdbCacheTtl(tmdbPath, params));
-        res.json(response.data);
+        cacheManager.set('detail', cacheKey, data, tmdbCacheTtl(tmdbPath, params));
+        res.json(data);
     } catch (error) {
         console.error(`[TMDB Proxy Error] ${tmdbPath}:`, error.message);
         res.status(error.response?.status || 500).json({ error: 'Proxy request failed' });
@@ -3317,7 +3305,7 @@ let related = null;
 if (!envFlag('RELATED_DISABLE')) {
     try {
         related = require('./lib/related').createRelated({
-            httpGet: (url, o) => axios.get(url, { headers: o.headers, timeout: o.timeout, maxRedirects: 0, maxContentLength: 2 * 1024 * 1024 }),
+            gate: doubanGate,
             tmdbGet: process.env.TMDB_API_KEY ? tmdbGetServer : null,
             cacheGet: (k) => cacheManager.get('detail', k),
             cacheSet: (k, v, ttl) => cacheManager.set('detail', k, v, ttl),
@@ -3519,13 +3507,9 @@ app.get('/api/preview', async (req, res) => {
 
     const data = { name, title: name, synopsis: '', poster: '', year: '' };
     try {
-        const TMDB_API_KEY = process.env.TMDB_API_KEY;
-        if (TMDB_API_KEY && previewTmdbBudgetOk()) {
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-            const base = (TMDB_PROXY_URL && serverInChina) ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3` : 'https://api.themoviedb.org/3';
-            const r = await axios.get(`${base}/search/multi`, { params: { api_key: TMDB_API_KEY, language: 'zh-CN', query: name }, timeout: 2500 });
-            const results = (r.data && r.data.results) || [];
+        if (process.env.TMDB_API_KEY && previewTmdbBudgetOk()) {
+            const found = await tmdbHost.get('/search/multi', { language: 'zh-CN', query: name }, { timeout: 2500, proxyFirst: SERVER_IN_CHINA });
+            const results = found.results || [];
             // 优先选既有海报又有简介的，其次有海报的，最后第一个
             const hit = results.find(x => (x.poster_path || x.backdrop_path) && x.overview)
                 || results.find(x => x.poster_path || x.backdrop_path)
@@ -5235,36 +5219,24 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
     const { size, filename } = req.params;
     const allowSizes = ['w185', 'w300', 'w342', 'w500', 'w780', 'w1280', 'original'];
 
+    // 🏠 首页用豆瓣时,海报的文件名是 dbp<数字>.jpg → 去豆瓣图床拿(见 lib/home-douban),其余照旧是 TMDB 的
+    const fetchImage = homeDouban.isImage(filename) ? homeDouban.image : tmdbHost.image;
+
     // 安全检查：size 走白名单；filename 只允许 TMDB 实际格式 <字母数字>.<jpg/png/webp>，
     // 收紧后不再放过 '..' 或多段点，杜绝任何路径穿越尝试
     if (!allowSizes.includes(size) || !/^[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$/i.test(filename)) {
         return res.status(400).send('Invalid parameters');
     }
 
-    const tmdbUrl = `https://image.tmdb.org/t/p/${size}/${filename}`;
-
     // Vercel环境或Serverless环境：不可写文件系统，直接转发流
     if (process.env.VERCEL) {
         try {
-            // 支持自定义反代 URL
-            let targetUrl = tmdbUrl;
-            if (process.env['TMDB_PROXY_URL']) {
-                const proxyBase = process.env['TMDB_PROXY_URL'].replace(/\/$/, '');
-                targetUrl = `${proxyBase}/t/p/${size}/${filename}`;
-            }
-
-            console.log(`[Vercel Image] Proxying: ${targetUrl}`);
-            const response = await axios({
-                url: targetUrl,
-                method: 'GET',
-                responseType: 'stream',
-                timeout: 10000
-            });
+            const response = await fetchImage(size, filename);
             // 缓存控制：公共缓存，有效期1天
             res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=86400');
             response.data.pipe(res);
         } catch (error) {
-            console.error(`[Vercel Image Error] ${tmdbUrl}:`, error.message);
+            console.error(`[Vercel Image Error] ${size}/${filename}:`, error.message);
             res.status(404).send('Image not found');
         }
         return;
@@ -5284,13 +5256,7 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
         return res.sendFile(localPath);
     }
 
-    // 2. 下载并缓存（支持 TMDB_PROXY_URL 代理）
-    let fetchUrl = tmdbUrl;
-    if (process.env['TMDB_PROXY_URL']) {
-        const proxyBase = process.env['TMDB_PROXY_URL'].replace(/\/$/, '');
-        fetchUrl = `${proxyBase}/t/p/${size}/${filename}`;
-    }
-
+    // 2. 下载并缓存（配了 TMDB_PROXY_URL 先走反代,不通再直连,见 lib/tmdb-host）
     if (!fs.existsSync(localDir)) {
         try {
             fs.mkdirSync(localDir, { recursive: true });
@@ -5298,25 +5264,24 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
             console.error('[Cache Mkdir Error]', e.message);
             // 如果创建目录失败，降级为直接流式转发
             try {
-                const response = await axios({ url: fetchUrl, method: 'GET', responseType: 'stream' });
+                const response = await fetchImage(size, filename);
                 return response.data.pipe(res);
             } catch (err) { return res.status(404).send('Image not found'); }
         }
     }
 
+    // 先写到临时文件,下完了再改名:同一张海报常在好几行里一起要,后来的那个以前会读到只下了一半的文件
+    const tmpPath = `${localPath}.${crypto.randomBytes(4).toString('hex')}.tmp`;
     try {
-        console.log(`[Image Proxy] Fetching: ${fetchUrl}`);
-        const response = await axios({
-            url: fetchUrl,
-            method: 'GET',
-            responseType: 'stream',
-            timeout: 10000
-        });
+        console.log(`[Image Proxy] Fetching: ${size}/${filename}`);
+        const response = await fetchImage(size, filename);
 
-        const writer = fs.createWriteStream(localPath);
+        const writer = fs.createWriteStream(tmpPath);
 
         // 使用 pipeline 处理流
         await pipeline(response.data, writer);
+        try { fs.renameSync(tmpPath, localPath); }
+        catch (e) { if (!fs.existsSync(localPath)) throw e; fs.unlinkSync(tmpPath); }   // 别的请求先下完了(Windows 上正被读的文件换不掉):用它那份
 
         // 下载完成后，检查缓存总大小并清理
         cleanCacheIfNeeded();
@@ -5324,10 +5289,8 @@ app.get('/api/tmdb-image/:size/:filename', async (req, res) => {
         // 发送文件
         res.sendFile(localPath);
     } catch (error) {
-        console.error(`[Image Proxy Error] ${fetchUrl}:`, error.message);
-        if (fs.existsSync(localPath)) {
-            try { fs.unlinkSync(localPath); } catch (e) { }
-        }
+        console.error(`[Image Proxy Error] ${size}/${filename}:`, error.message);
+        try { fs.unlinkSync(tmpPath); } catch (e) { }   // 没下成就没有
         res.status(404).send('Image not found');
     }
 });
@@ -5480,30 +5443,18 @@ app.get('/tv/:id(\\d+)', async (req, res) => {
 
 async function renderMediaPage(req, res, mediaType) {
     const id = req.params.id;
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
 
     // 🔒 TMDB ID 必须是纯数字，拒绝任何含特殊字符的 id（防注入到 TMDB URL 与 HTML）
     if (!/^\d+$/.test(id)) {
         return res.redirect('/');
     }
 
-    if (!TMDB_API_KEY) {
+    if (!process.env.TMDB_API_KEY) {
         return res.redirect('/');
     }
 
     try {
-        // 服务器端调用：根据 SERVER_IN_CHINA 环境变量决定是否使用代理
-        const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-        const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-
-        const baseUrl = (TMDB_PROXY_URL && serverInChina)
-            ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 国内服务器使用代理
-            : 'https://api.themoviedb.org/3';  // 海外服务器直连
-
-        const detailUrl = `${baseUrl}/${mediaType}/${id}?api_key=${TMDB_API_KEY}&language=zh-CN`;
-
-        const response = await axios.get(detailUrl, { timeout: 10000 });
-        const data = response.data;
+        const data = await tmdbHost.get(`/${mediaType}/${id}`, { language: 'zh-CN' }, { timeout: 10000, proxyFirst: SERVER_IN_CHINA });
 
         const title = data.title || data.name || '未知影片';
         const overview = data.overview || '暂无简介';
@@ -5636,7 +5587,6 @@ async function renderMediaPage(req, res, mediaType) {
  * 包含热门电影和电视剧的 URL
  */
 app.get('/sitemap.xml', async (req, res) => {
-    const TMDB_API_KEY = process.env.TMDB_API_KEY;
     const siteUrl = getSiteUrl(req);
     const today = new Date().toISOString().split('T')[0];
 
@@ -5645,41 +5595,19 @@ app.get('/sitemap.xml', async (req, res) => {
         `<url><loc>${siteUrl}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`
     ];
 
-    if (TMDB_API_KEY) {
+    if (process.env.TMDB_API_KEY) {
         try {
-            // 服务器端调用：根据 SERVER_IN_CHINA 环境变量决定是否使用代理
-            // 如果服务器在国内，设置 SERVER_IN_CHINA=true
-            const TMDB_PROXY_URL = process.env['TMDB_PROXY_URL'];
-            const serverInChina = process.env['SERVER_IN_CHINA'] === 'true';
-
-            const baseUrl = (TMDB_PROXY_URL && serverInChina)
-                ? `${TMDB_PROXY_URL.replace(/\/$/, '')}/api/3`  // 国内服务器使用代理
-                : 'https://api.themoviedb.org/3';  // 海外服务器直连
+            const popular = (type, page) => tmdbHost.get(`/${type}/popular`, { language: 'zh-CN', page }, { timeout: 10000, proxyFirst: SERVER_IN_CHINA })
+                .then(d => d.results || [], () => []);
 
             // 获取热门电影 (前 40 部)
-            const movieUrl = `${baseUrl}/movie/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=1`;
-            const movieUrl2 = `${baseUrl}/movie/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=2`;
-
-            const [movieRes1, movieRes2] = await Promise.all([
-                axios.get(movieUrl, { timeout: 10000 }).catch(() => ({ data: { results: [] } })),
-                axios.get(movieUrl2, { timeout: 10000 }).catch(() => ({ data: { results: [] } }))
-            ]);
-
-            const movies = [...(movieRes1.data.results || []), ...(movieRes2.data.results || [])];
+            const movies = (await Promise.all([popular('movie', 1), popular('movie', 2)])).flat();
             movies.forEach(m => {
                 urls.push(`<url><loc>${siteUrl}/movie/${m.id}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
             });
 
             // 获取热门电视剧 (前 40 部)
-            const tvUrl = `${baseUrl}/tv/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=1`;
-            const tvUrl2 = `${baseUrl}/tv/popular?api_key=${TMDB_API_KEY}&language=zh-CN&page=2`;
-
-            const [tvRes1, tvRes2] = await Promise.all([
-                axios.get(tvUrl, { timeout: 10000 }).catch(() => ({ data: { results: [] } })),
-                axios.get(tvUrl2, { timeout: 10000 }).catch(() => ({ data: { results: [] } }))
-            ]);
-
-            const tvShows = [...(tvRes1.data.results || []), ...(tvRes2.data.results || [])];
+            const tvShows = (await Promise.all([popular('tv', 1), popular('tv', 2)])).flat();
             tvShows.forEach(t => {
                 urls.push(`<url><loc>${siteUrl}/tv/${t.id}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`);
             });
