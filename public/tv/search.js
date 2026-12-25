@@ -101,13 +101,15 @@
         });
 
         // ---------- 搜线路 ----------
-        // 名字对不上(服务器 event: fix):资源站叫别的名字 / 打错字 / 相近的片名,也一起搜了 → 标题下面一行提示 + 「只搜原词」
+        // 名字对不上(服务器 event: fix):资源站叫别的名字 / 打错字 / 相近的片名 / 首字母 / 读音一样的另一部,也一起搜了 → 标题下面一行提示 + 「只搜原词」
         var fixInfo = null;
         function fixHtml() {
             if (!fixInfo) return '';
-            var names = '「' + (fixInfo.names || [fixInfo.to]).map(TV.esc).join('」、「') + '」';
+            var aka = fixInfo.how === 'similar' && fixInfo.aka || [];
+            var names = (fixInfo.names || [fixInfo.to]).map(function (n, i) { return '「' + TV.esc(n) + '」' + (aka[i] ? '(又名「' + TV.esc(aka[i]) + '」)' : ''); }).join('、');
             return '<div class="sres-fix">' + (fixInfo.how === 'alias' ? '「' + TV.esc(fixInfo.from) + '」在资源站叫' + names + ',已一起搜索'
-                : '没找到「' + TV.esc(fixInfo.from) + '」,已按' + (fixInfo.how === 'similar' ? '相近的片名' : '') + names + '搜索') +
+                : fixInfo.found || fixInfo.how === 'twin' ? '也搜了' + (fixInfo.how === 'initials' ? '首字母对得上的' : fixInfo.how === 'similar' || fixInfo.how === 'noise' ? '相近的片名' : '读音相近的') + names
+                : '没找到「' + TV.esc(fixInfo.from) + '」,已按' + (fixInfo.how === 'initials' ? '首字母找到' + names : (fixInfo.how === 'similar' ? '相近的片名' : '') + names + '搜索')) +
                 '<span class="sl-i f sres-nofix" data-op="nofix" data-w="' + TV.esc(fixInfo.from) + '">只搜「' + TV.esc(fixInfo.from) + '」</span></div>';
         }
         function showFix() {
@@ -126,11 +128,15 @@
             fixInfo = null;
             right.innerHTML = '<div class="sres-t">「' + TV.esc(word) + '」的结果</div>' + TV.ui.loading('正在各个资源站里找');
             resultWall = null;
+            var most = false;   // 只剩个别慢站了:不再显示「还在找」,晚到的照样补
             TV.api.searchWorks(word, function (partial) {
                 // 流式:先到的站先画出来
                 if (my !== searchSeq) return;
-                paint(word, partial, false);
-            }, { fix: !noFix, onFix: function (f) { if (my !== searchSeq) return; fixInfo = f; showFix(); } }).then(function (works) {
+                paint(word, partial, most);
+            }, {
+                onMost: function (ws) { if (my !== searchSeq) return; most = true; paint(word, ws, true); },
+                fix: !noFix, onFix: function (f) { if (my !== searchSeq) return; fixInfo = f; showFix(); }
+            }).then(function (works) {
                 if (my !== searchSeq) return;
                 paint(word, works, true);
             }, function (err) {

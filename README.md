@@ -97,6 +97,7 @@ https://github.com/user-attachments/assets/1a830e18-a358-4ad3-8b49-da554b206c3b
 - 停用站点只能删除（`active` 字段不生效）。
 - `ad_tier` / `profile`：覆盖线路分组，见[线路](#线路分组与自动选源)。
 - `search: false` / `true`：强制走 / 不走片名索引。
+- `adult: true` / `false`：指定这个站是 / 不是成人站（不写就自动判断，见[成人内容过滤](#搜索与首页)）。
 - `shorts_types`：短剧放在认不出来的分类里时手动指定，如 `"96-116"`（追加）、`"=24,50"`（只用这些）。
 - 远程加载：`REMOTE_DB_URL`（5 分钟缓存，失败回退本地）；Vercel 用 `SITES_JSON`。
 
@@ -278,7 +279,8 @@ node server.js                       # 或 pm2 start server.js --name donggua-tv
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `KAZUMI_DISABLE` | — | 关闭内置番剧源 |
-| `KAZUMI_SITES` | 全部 | 只启用指定番剧源：`7sefun,dm84,moonci,xfdm` |
+| `ADULT_FILTER_DISABLE` | — | 搜索结果不过滤成人内容（对所有人；只想自己看就在偏好设置里关） |
+| `KAZUMI_SITES` | 全部 | 只启用指定番剧源：`7sefun,dm84,moonci,xifan` |
 | `HLS_CUT_DISABLE` | — | 关闭剪后清单托管（iOS 开播前剪插播要它） |
 | `STATS_DISABLE` | — | 关闭观看与分享统计（「大家都在看」随之消失） |
 | `FAV_CHECK_DISABLE` | — | 关闭收藏的更新检查 |
@@ -354,7 +356,8 @@ docker run -d --name danmu-api --restart unless-stopped -p 127.0.0.1:9321:9321 \
 - 自动生成关键词变体，英文名转中文名。
 - 同一部剧的各站线路合并成一张卡；同名不同作品拆成多张，标年份和集数。
 - **片名索引**：有的采集站关了关键词搜索。服务器每天检查一次，把这些站的片名表爬到本地，搜索时先查本地再取详情。后台「片库」页看进度。
-- **搜别名、打错字也找得到**：同一部剧各处叫法不一样，服务器把几个采集站自带的「又名」收进本地片库（首次约 1 小时，之后只收新片），搜别名时直接按采集站的叫法去搜；少个「的」、错一两个字的，按字和读音找最相近的片名一起搜，页面会说明按什么名字搜的。
+- **搜别名、打错字也找得到**：同一部剧各处叫法不一样，服务器把几个采集站自带的「又名」收进本地片库（首次约 1 小时，之后只收新片），搜别名时直接按采集站的叫法去搜；少个「的」、错一两个字的，按字和读音找最相近的片名一起搜（前后鼻音、平翘舌打错也认）；全拼、首字母（`hhyq`）、半截打字半截首字母也行，前后带了演员名、类别词、「第几期」的会拆开找，页面会说明按什么名字搜的；词本身搜得到、另有一部读音一样的也一起给（搜「后会有期」带出正在播的《后会友期》）。
+- **成人内容过滤**（偏好设置里默认开）：成人采集站整站不搜；「福利」「里番」这类分类不显示；伦理片要有别的站把它放在普通分类里才显示。偷拍、泄露这类关掉开关也不显示。
 - **语音搜索**：录音交给 Whisper 转文字；没配 AI 时退回浏览器自带识别。
 - **AI 找片**：用一段描述、台词或截图找片。AI 给出候选，再到 TMDB 核实（编造的片名会被筛掉）。
 
@@ -622,7 +625,7 @@ DPlayer + hls.js（打过补丁，修正 Chrome 长时间播放后声音变低�
 | 选项 | 默认 | 说明 |
 |---|---|---|
 | 隐藏随机盲盒 | 关 | 首页不显示随机推荐 |
-| 过滤成人内容 | 开 | 盲盒只出 PG-13 / TV-14 及以下，隐藏成人直播 |
+| 过滤成人内容 | 开 | 搜索结果不出成人内容；盲盒只出 PG-13 / TV-14 及以下，隐藏成人直播 |
 | 跳过按钮 | 开 | 片头片尾处显示跳过按钮 |
 | 自动跳过片头/片尾 | 关 | 已确认的片头直接跳；片尾倒数 10 秒自动下一集 |
 | 封面/文字大小 | 标准 | 小 / 标准 / 大 / 特大，跨设备同步 |
@@ -666,7 +669,8 @@ App 有问题时，网页版和 PWA 兼容性最好；电视推荐当贝浏览�
 | `shorts-sites.json` | 只给短剧用的站（可选） | 否 |
 | `title-index.db`（+ `-wal` / `-shm`） | 片名索引和又名库 | 可以，会自动重爬 |
 | `public/cache/images/` | TMDB / 豆瓣图片缓存（上限 1GB） | 可以 |
-| `cache_*.json` | 仅 `CACHE_TYPE=json` 时的缓存与片头标记 | 可以，但会丢片头标记 |
+| `cache_xifan.json` | 稀饭动漫的片名表 | 可以，会自动重取 |
+| 其它 `cache_*.json` | 仅 `CACHE_TYPE=json` 时的缓存与片头标记 | 可以，但会丢片头标记 |
 
 > ⚠️ `cache.db` 不只是缓存，删掉会丢掉所有用户数据。换服务器时整个带走。
 
@@ -691,7 +695,7 @@ cp /opt/dongguaTV/db.json /root/backup/
 | 方面 | 脚本 |
 |---|---|
 | 去广告 | `worker-test`、`adclip-test`、`hls-cut-test` |
-| 线路与搜索 | `source-list-test`、`site-profiles-test`、`src-len-test`、`title-index-test`、`kazumi-test` |
+| 线路与搜索 | `source-list-test`、`site-profiles-test`、`src-len-test`、`title-index-test`、`kazumi-test`、`xifan-test` |
 | 播放器 | `hole-skip-test`、`seek-preview-test`、`watch-meter-test`、`check-hls-lc-patch`（升级 hls.js 必跑） |
 | 片头片尾 | `intro-refine-test`、`intro-mark-migrate-test` |
 | 弹幕 | `danmaku-match-test`、`danmaku-cache-test`、`danmaku-sync-test`、`danmaku-offset-test`、`danmaku-auto-test`、`danmaku-load-test`、`danmaku-flash-test`、`danmaku-pick-test` |
