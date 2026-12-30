@@ -42,7 +42,7 @@ ok(fullRegion('server.js') === fullRegion('api/index.js'), 'server.js 与 api/in
     const ep = s => (norm(fs.readFileSync(path.join(ROOT, s), 'utf8')).match(/const \{ title, ep, hints, cacheKey \} = danmakuParseId\(req\.query\.id\);/g) || []).length;
     ok(ep('server.js') === 1 && ep('api/index.js') === 1, '两个后端的弹幕端点都用共用的 danmakuParseId');
 }
-const M = new Function(srvCode + '\nreturn { danmakuRankCandidates, pickDanmakuEpisode, danmakuKindOfOurs, danmakuKindOfCand, danmakuParseId, danmakuMarkers, danmakuQqPart, danmakuRaceVerdict, danmakuAirDated, danmakuQqParseList, danmakuQqVid, danmakuDurOk, danmakuTitleVariants, danmakuAirDateTarget, danmakuAirDateCompatible, danmakuAirDatePick, danmakuPoolQqCid };')();
+const M = new Function(srvCode + '\nreturn { danmakuRankCandidates, pickDanmakuEpisode, danmakuKindOfOurs, danmakuKindOfCand, danmakuParseId, danmakuMarkers, danmakuQqPart, danmakuRaceVerdict, danmakuAirDated, danmakuQqParseList, danmakuQqVid, danmakuDurOk, danmakuTitleVariants, danmakuBaseSeasonTitle, danmakuAirDateTarget, danmakuAirDateCompatible, danmakuAirDatePick, danmakuPoolQqCid, danmakuIsTruncated, danmakuIqiyiVid, danmakuPoolIqiyiVid, danmakuParseDur, danmakuIqiyiParseList, danmakuIqiyiSubKey, danmakuIqiyiGroup, danmakuIqiyiPick, danmakuIqiyiSubParts, danmakuStitchParts };')();
 {
     const P = M.danmakuParseId;
     let r = P('兰香如故|第01集|v5|k:tv|y:2025|n:36');
@@ -369,6 +369,107 @@ console.log('⑦ 前端(日期式集名判定 / 弹幕重载键)');
     ok(!same('第20261010期', '第20261010期捣蛋') && !same('第20261010期', '第20261010期纯享') && !same('第20261017期纯享上', '第20261017期纯享下')
         && !same('20261010第1期上', '20261010第1期下') && !same('第20261010期', '第20261011期') && !same('20261012(加更第1期)', '20261012(第1期加更)'), '同一天不同条目 → 不同键');
     ok(same('第06集', '6') && same('第6集 幕后黑手', '第6集') && !same('第1期上', '第1期下') && !same('第0624期', '第624期'), '普通集名的键与以前一致');
+    // ⑧ 半截弹幕判定:长视频只覆盖开头一小段(<45% 且 <2000 条)判半截;覆盖完整 / 短花絮 / 无时长不误杀
+    const T = M.danmakuIsTruncated;
+    ok(T(Array.from({ length: 46 }, (_, i) => [i * 10, 0, 16777215, '', 'x']), 8946) === true, '喜人奇妙夜3 第3期上(46条/8.2分/149分) → 半截');
+    ok(T(Array.from({ length: 313 }, (_, i) => [i * 2.5, 0, 16777215, '', 'x']), 6771) === true, '喜人奇妙夜3 第2期下(313条/13分/113分) → 半截');
+    ok(T(Array.from({ length: 4000 }, (_, i) => [i * 0.6, 0, 16777215, '', 'x']), 6746) === true, '只给单段(4000条/40分/112分) → 判半截,不锁进 7 天长缓存');
+    ok(T(Array.from({ length: 110 }, (_, i) => [i * 35, 0, 16777215, '', 'x']), 3947) === false, '纯享版(110条但覆盖64/65分) → 不误杀');
+    ok(T(Array.from({ length: 41 }, (_, i) => [i * 14, 0, 16777215, '', 'x']), 600) === false, '10分钟花絮特辑 → 不误杀');
+    ok(T([[10, 0, 16777215, '', 'a']], 0) === false, '无时长信息时不误杀');
+    // ⑨ 混合式(第N期上/下/纯享 + 末尾连字符日期 YYYY-MM-DD期)与基础片名补搜(《一年一度喜剧大赛第二季》360 源实测)
+    {
+        const mk = M.danmakuMarkers;
+        const mUp = mk('【qiyi】 第1期上 黄渤于和伟爆灯 25组喜剧人突围(二) 2022-09-23期');
+        const mDn = mk('【qiyi】 第1期下 黄渤给于和伟挖坑 居家办公要素过多 2022-09-23期');
+        const mCh = mk('【qiyi】 第1期纯享版  线上办公变说唱巅峰 喜剧rap好炸 2022-09-24期');
+        ok(!mUp.range && mUp.date === '20220923' && mUp.num === 1 && mUp.split === '上' && !mUp.variant && !mUp.bare, '360 混合式 第1期上 ... 2022-09-23期 不误判合集且保留 上');
+        ok(!mDn.range && mDn.date === '20220923' && mDn.num === 1 && mDn.split === '下' && !mDn.variant, '360 混合式 第1期下 ... 2022-09-23期 保留 下');
+        ok(!mCh.range && mCh.date === '20220924' && mCh.num === 1 && !mCh.split && mCh.variant === '纯享', '360 混合式 第1期纯享版 ... 2022-09-24期 保留 纯享');
+        ok(mk('第1-2期 2022-09-23期').range === true && mk('第1-2期 2022-09-23期').num === null, '真合集 + 末尾日期 照旧判合集');
+        ok(mk('第1期上 20220923上').split === '上', '前后都有 上 不重复拼成 上上');
+        const mSub = mk('第1期 上期回顾 2022-09-23期');
+        ok(!mSub.split && !mSub.bare && mSub.residual === true, '自由文本副标题里的 上 不被误扫,且不算干净整集 bare');
+        const mBare = mk('第1期 2022-09-23期');
+        ok(!mBare.range && mBare.date === '20220923' && mBare.num === 1 && mBare.bare === true, '纯 第1期 2022-09-23期 跳过末尾"期"算 bare');
+        const eps360 = [
+            { episodeId: 10039, episodeTitle: '【qiyi】 第1期纯享版  线上办公变说唱巅峰 喜剧rap好炸 2022-09-24期' },
+            { episodeId: 10040, episodeTitle: '【qiyi】 第1期上 黄渤于和伟爆灯 25组喜剧人突围(二) 2022-09-23期' },
+            { episodeId: 10041, episodeTitle: '【qiyi】 第1期下 黄渤给于和伟挖坑 居家办公要素过多 2022-09-23期' },
+            { episodeId: 10042, episodeTitle: '【qiyi】 第2期纯享版 龙傲天霸总文学有那味儿了 2022-10-01期' },
+            { episodeId: 10043, episodeTitle: '【qiyi】 第2期上 霸总逼疯于和伟  旗袍美女变霹雳娇娃 2022-09-30期' },
+        ];
+        ok(M.pickDanmakuEpisode(eps360, '第20220923期上', '2022')?.episodeId === 10040, '第20220923期上 → 360 第1期上');
+        ok(M.pickDanmakuEpisode(eps360, '第20220923期下', '2022')?.episodeId === 10041, '第20220923期下 → 360 第1期下');
+        ok(M.pickDanmakuEpisode(eps360, '第20220924期纯享', '2022')?.episodeId === 10039, '第20220924期纯享 → 360 第1期纯享版');
+        ok(M.pickDanmakuEpisode(eps360, '第20220930期上', '2022')?.episodeId === 10043, '第20220930期上 → 360 第2期上');
+        ok(M.pickDanmakuEpisode(eps360, '第20221001期', '2022') === null, '普通期号不误配只有纯享版的同日条目');
+        const B = M.danmakuBaseSeasonTitle;
+        ok(B('一年一度喜剧大赛第二季') === '一年一度喜剧大赛' && B('一年一度喜剧大赛 第2季') === '一年一度喜剧大赛'
+            && B('庆余年2') === '庆余年' && B('王牌对王牌2024') === '王牌对王牌'
+            && B('狂飙') === '' && B('2046') === '' && B('家2') === '' && B('第一季') === '', '基础片名提取(去季号/续集尾数/年份)');
+        const baseRes = [
+            C('一年一度喜剧大赛', 2021, '综艺', '360'),
+            C('一年一度喜剧大赛第1季', 2021, '综艺', 'iqiyi'),
+            C('一年一度喜剧大赛第2季', 2022, '综艺', '360'),
+        ];
+        const r2 = rank(baseRes, '一年一度喜剧大赛第二季', { kind: 'variety', year: 2022 });
+        ok(r2.bestTier === 1 && r2.pool.length === 1 && /第2季/.test(r2.pool[0].animeTitle), '基础片名补搜结果排档:只选第2季(tier1),绝不混进第1季');
+    }
+    // ⑩ 爱奇艺官方选集(svlistinfo)认集 + 多段 (一)(二)(三)(四) 拼接(《一年一度喜剧大赛第二季》真实数据)
+    {
+        ok(M.danmakuIqiyiVid('http://www.iqiyi.com/v_bnntfnkz5o.html?vfm=f_191_360y') === 'v_bnntfnkz5o'
+            && M.danmakuIqiyiVid('https://m.iqiyi.com/v_2dtxdgg0cvg.html') === 'v_2dtxdgg0cvg'
+            && M.danmakuIqiyiVid('https://v.qq.com/x/cover/a/b.html') === '', '爱奇艺 vid 提取');
+        ok(M.danmakuParseDur('01:36:57') === 5817 && M.danmakuParseDur('40:51') === 2451 && M.danmakuParseDur(1822) === 1822 && M.danmakuParseDur('bad') === 0, '时长解析');
+        const sv = {
+            code: 'A00000',
+            data: {
+                '2022': [
+                    { playUrl: 'http://www.iqiyi.com/v_2dtxdgg0cvg.html', period: '2022-12-09', duration: '40:51', contentType: 1, shortTitle: '第10期上(一) 刘波张远快男海选pk' },
+                    { playUrl: 'http://www.iqiyi.com/v_bnntfnkz5o.html', period: '2022-12-09', duration: '40:41', contentType: 1, shortTitle: '第10期上(二) 少爷和我现场唱跳棉花糖' },
+                    { playUrl: 'http://www.iqiyi.com/v_1mj8209djnk.html', period: '2022-12-09', duration: '30:22', contentType: 1, shortTitle: '第10期上(三) 谢楠调侃吴京家庭地位' },
+                    { playUrl: 'http://www.iqiyi.com/v_19b962f50co.html', period: '2022-12-09', duration: '01:16:20', contentType: 1, shortTitle: '第10期下 吕严遭吴京达咩警告' },
+                    { playUrl: 'http://www.iqiyi.com/v_1954mvd4i7k.html', period: '2022-12-10', duration: '01:36:57', contentType: 1, shortTitle: '第10期纯享版 老师好卧底毒蛇帮' },
+                    { playUrl: 'http://www.iqiyi.com/v_iutl2mjuq8.html', period: '2022-12-16', duration: '46:17', contentType: 1, shortTitle: '第11期(一) 刘波演绎宋木子之歌' },
+                    { playUrl: 'http://www.iqiyi.com/v_1x6gz6bfses.html', period: '2022-12-16', duration: '48:29', contentType: 1, shortTitle: '第11期(二) 喜人狼人杀抢认预言家' },
+                    { playUrl: 'http://www.iqiyi.com/v_1kph47hj4i4.html', period: '2022-12-17', duration: '40:18', contentType: 1, shortTitle: '第12期上(一) 少爷和我上演最终篇' },
+                    { playUrl: 'http://www.iqiyi.com/v_287mw3fkm40.html', period: '2022-12-17', duration: '49:19', contentType: 1, shortTitle: '第12期上(二) 丧波傲天卧底毒蛇帮当场认亲' },
+                    { playUrl: 'http://www.iqiyi.com/v_uivisqu8j0.html', period: '2022-12-17', duration: '40:13', contentType: 1, shortTitle: '第12期上(三) 土豆嗨唱《巴比龙》逼疯吕严' },
+                    { playUrl: 'http://www.iqiyi.com/v_276hgb51dwk.html', period: '2022-12-17', duration: '43:56', contentType: 1, shortTitle: '第12期上(四) 《再见老张》感动全场' },
+                    { playUrl: 'http://www.iqiyi.com/v_fe1xseymtg.html', period: '2022-11-11', duration: '01:01:48', contentType: 1, shortTitle: '第8期上 军师联盟上演爱情36计' },
+                    { playUrl: 'http://www.iqiyi.com/v_1bon67k871s.html', period: '2022-11-11', duration: '01:02:44', contentType: 1, shortTitle: '第8期下 马丽爆料沈腾' },
+                    { playUrl: 'http://www.iqiyi.com/v_trailer001.html', period: '2022-12-09', duration: '01:30', contentType: 3, shortTitle: '第10期预告' },
+                ],
+            },
+        };
+        const items = M.danmakuIqiyiParseList(sv);
+        ok(items.length === 14 && items.filter(x => x.trailer).length === 1 && items[0].date === '20221209' && items[0].dur === 2451, 'svlistinfo 解析:14 条(含 1 预告),日期与秒数准确');
+        const p10u = M.danmakuIqiyiPick(items, '第20221209期上', '2022', 6746);
+        ok(p10u && p10u.parts.length === 3 && p10u.dur === 6714 && p10u.parts[0].url.includes('v_2dtxdgg0cvg') && p10u.parts[2].url.includes('v_1mj8209djnk'), '第20221209期上(112.4分) → 整集合集 第10期上(一)+(二)+(三)');
+        const p10d = M.danmakuIqiyiPick(items, '第20221209期下', '2022', 4611);
+        ok(p10d && p10d.parts.length === 1 && p10d.parts[0].url.includes('v_19b962f50co'), '第20221209期下 → 第10期下');
+        const p10c = M.danmakuIqiyiPick(items, '第20221210期', '2022', 5897);
+        ok(p10c && p10c.parts.length === 1 && p10c.parts[0].url.includes('v_1954mvd4i7k'), '第20221210期(没写纯享但当天唯一且时长对得上) → 第10期纯享版');
+        const p11 = M.danmakuIqiyiPick(items, '第20221216期', '2022', 5716);
+        ok(p11 && p11.parts.length === 2 && p11.dur === 5686 && p11.parts[0].url.includes('v_iutl2mjuq8') && p11.parts[1].url.includes('v_1x6gz6bfses'), '第20221216期 → 合集 第11期(一)+(二)');
+        const p12u = M.danmakuIqiyiPick(items, '第20221217期上', '2022', 10452);
+        ok(p12u && p12u.parts.length === 4 && p12u.dur === 10426, '第20221217期上(174.2分) → 4 段合集 第12期上(一)(二)(三)(四)');
+        const p8u = M.danmakuIqiyiPick(items, '第20221111期上', '2022', 3740);
+        ok(p8u && p8u.parts.length === 1 && p8u.parts[0].url.includes('v_fe1xseymtg'), '同日上下片长相近且片头插广告:按 上/下 拆分仍认准 第8期上');
+        ok(M.danmakuIqiyiPick(items, '第20221209期上', '2022', 1200) === null, '时长不符 → 拒绝猜测');
+        // 非日期式集名(西瓜资源 第10期上 / 第11期.)识别连续分段
+        const iqEps = items.filter(x => !x.trailer).map((x, i) => ({ episodeId: 200 + i, episodeTitle: '【qiyi】 ' + x.title, url: x.url }));
+        const s10 = M.danmakuIqiyiSubParts(iqEps, '第10期上');
+        const s11 = M.danmakuIqiyiSubParts(iqEps, '第11期.');
+        ok(s10 && s10.length === 3 && s10[0].url.includes('v_2dtxdgg0cvg') && s10[2].url.includes('v_1mj8209djnk'), '非日期式 第10期上 → 识别连续 3 段');
+        ok(s11 && s11.length === 2 && s11[0].url.includes('v_iutl2mjuq8') && s11[1].url.includes('v_1x6gz6bfses'), '非日期式 第11期. → 识别连续 2 段');
+        ok(M.danmakuIqiyiSubParts(iqEps, '第10期下') === null && M.danmakuIqiyiSubParts(iqEps, '第10期上(二)') === null, '单段集 / 指定段号不触发多段拼接');
+        // 弹幕拼接顺延且不原地改入参
+        const d1 = [[10, 0, 16777215, '', 'p1']], d2 = [[5, 0, 16777215, '', 'p2']], d3 = [[8, 0, 16777215, '', 'p3']];
+        const st = M.danmakuStitchParts([{ dur: 2451, data: d1 }, { dur: 2441, data: d2 }, { dur: 1822, data: d3 }]);
+        ok(st.length === 3 && st[0][0] === 10 && st[1][0] === 2456 && st[2][0] === 4900 && d2[0][0] === 5 && d3[0][0] === 8, '多段拼接时间轴精准顺延且不污染原数组');
+    }
 }
 
 console.log(fail ? `\nFAILED: ${pass} passed, ${fail} failed` : `\nALL PASSED: ${pass} passed, 0 failed`);

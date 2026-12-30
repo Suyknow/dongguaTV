@@ -699,8 +699,66 @@
             left: 0 !important;
             width: 100vw !important;
             height: 100vh !important;
+            height: 100dvh !important;
             z-index: 2147483647 !important;
             background: #000 !important;
+        }
+        /* 📱 手机端默认风格 .player-box 是 sticky + z-index:30，会困住内部网页全屏的层叠上下文导致右上角关闭钮压在全屏画面上 */
+        html:has(.dplayer-fulled) .player-box,
+        body.dplayer-fullscreen-active .player-box {
+            z-index: 2147483647 !important;
+            box-shadow: none !important;
+        }
+        html:has(.dplayer-fulled) .detail-overlay > .close-btn,
+        body.dplayer-fullscreen-active .detail-overlay > .close-btn {
+            display: none !important;
+        }
+        /* 📱 iPhone 竖屏点全屏：网页全屏 + CSS 90° 顺时针横屏，保留弹幕与全部播放器功能；手机物理横过来后自动撤掉 .dg-ios-rot */
+        #dplayer.dplayer-fulled.dg-ios-rot {
+            top: 50% !important;
+            left: 50% !important;
+            width: 100vh !important;
+            width: 100dvh !important;
+            height: 100vw !important;
+            transform: translate(-50%, -50%) rotate(90deg) !important;
+            transform-origin: center center !important;
+        }
+        /* 安全区避让：旋转后原屏幕顶部(刘海/灵动岛)=播放器左侧、原底部(Home 条)=播放器右侧 */
+        #dplayer.dplayer-fulled.dg-ios-rot .dplayer-controller {
+            padding-left: max(20px, env(safe-area-inset-top, 0px)) !important;
+            padding-right: max(20px, env(safe-area-inset-bottom, 0px)) !important;
+        }
+        #dplayer.dplayer-fulled.dg-ios-rot .dplayer-bar-wrap {
+            left: max(20px, env(safe-area-inset-top, 0px)) !important;
+            width: calc(100% - max(20px, env(safe-area-inset-top, 0px)) - max(20px, env(safe-area-inset-bottom, 0px))) !important;
+        }
+        #dplayer.dplayer-fulled.dg-ios-rot .dplayer-icons.dplayer-icons-left {
+            left: max(20px, env(safe-area-inset-top, 0px)) !important;
+        }
+        #dplayer.dplayer-fulled.dg-ios-rot .dplayer-icons.dplayer-icons-right {
+            right: max(20px, env(safe-area-inset-bottom, 0px)) !important;
+        }
+        #dplayer.dplayer-fulled.dg-ios-rot .dg-lock-btn {
+            left: max(16px, calc(env(safe-area-inset-top, 0px) + 8px)) !important;
+        }
+        #dplayer.dplayer-fulled.dg-ios-rot .dg-eps-panel {
+            padding-right: env(safe-area-inset-bottom, 0px) !important;
+        }
+        /* 物理横屏时的网页全屏安全区：左右让开刘海/灵动岛，底边让开 Home 条 */
+        #dplayer.dplayer-fulled:not(.dg-ios-rot) .dplayer-controller {
+            padding-left: max(20px, env(safe-area-inset-left, 0px)) !important;
+            padding-right: max(20px, env(safe-area-inset-right, 0px)) !important;
+            padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+        }
+        #dplayer.dplayer-fulled:not(.dg-ios-rot) .dplayer-bar-wrap {
+            left: max(20px, env(safe-area-inset-left, 0px)) !important;
+            width: calc(100% - max(20px, env(safe-area-inset-left, 0px)) - max(20px, env(safe-area-inset-right, 0px))) !important;
+        }
+        #dplayer.dplayer-fulled:not(.dg-ios-rot) .dplayer-icons.dplayer-icons-left {
+            left: max(20px, env(safe-area-inset-left, 0px)) !important;
+        }
+        #dplayer.dplayer-fulled:not(.dg-ios-rot) .dplayer-icons.dplayer-icons-right {
+            right: max(20px, env(safe-area-inset-right, 0px)) !important;
         }
 
         /* 📱 修复全屏模式下进度条不显示的问题 */
@@ -1692,6 +1750,42 @@
         .req-row .req-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .fb-note { white-space: pre-wrap; word-break: break-word; }
         .fb-reply { color: var(--text-4); }
+        /* 🐢 卡顿反馈自查提示 + 提交前二次确认框 */
+        .fb-stall-tip {
+            display: flex; align-items: flex-start; gap: 8px;
+            padding: 9px 12px; border-radius: calc(10px * var(--radius-k));
+            background: rgba(var(--warn-rgb), 0.1); border: 1px solid rgba(var(--warn-rgb), 0.28);
+            color: var(--text-3); font-size: 12.5px; line-height: 1.55;
+        }
+        .fb-stall-tip i { color: var(--warn); margin-top: 2px; flex: none; }
+        .info-modal-overlay.fb-confirm-mask { z-index: 10020; padding: 16px; }
+        .fb-confirm-box { max-width: 440px; width: 100%; padding: 22px 22px 18px; max-height: 86vh; overflow-y: auto; }
+        .fb-confirm-h { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 17px; font-weight: 700; color: var(--text-1); }
+        .fb-confirm-h i { color: var(--warn); flex: none; }
+        .fb-confirm-p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; color: var(--text-4); }
+        .fb-confirm-list {
+            margin: 0 0 12px; padding: 10px 14px 10px 28px;
+            border-radius: calc(10px * var(--radius-k));
+            background: rgba(var(--fg-rgb), 0.04); border: 1px solid rgba(var(--fg-rgb), 0.08);
+            font-size: 13px; line-height: 1.7; color: var(--text-2);
+        }
+        .fb-confirm-warn { color: var(--text-2); }
+        .fb-confirm-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+        .fb-confirm-btn {
+            width: 100%; padding: 10px 14px; border-radius: calc(10px * var(--radius-k));
+            font-size: 13.5px; font-weight: 600; cursor: pointer;
+            border: 1px solid transparent; transition: background .15s, border-color .15s, opacity .15s; text-align: center;
+        }
+        .fb-confirm-go { background: var(--accent); color: var(--on-accent); }
+        .fb-confirm-go:hover { opacity: 0.92; }
+        .fb-confirm-back { background: rgba(var(--fg-rgb), 0.08); border-color: rgba(var(--fg-rgb), 0.14); color: var(--text-1); }
+        .fb-confirm-back:hover { background: rgba(var(--fg-rgb), 0.14); }
+        .fb-confirm-submit {
+            background: transparent; border-color: rgba(var(--danger-rgb), 0.35);
+            color: var(--danger-soft); font-weight: 500; font-size: 13px;
+        }
+        .fb-confirm-submit:hover:not(:disabled) { background: rgba(var(--danger-rgb), 0.12); border-color: var(--danger-soft); }
+        .fb-confirm-submit:disabled { opacity: 0.5; cursor: default; }
         /* 📣 首页右下角「反馈」:和 APP / ⚙️ 同一列、同一个样子的圆按钮,在⚙️正上面一格(位置见 .btn-app 那一段) */
         .btn-feedback {
             position: fixed; bottom: 104px; right: 40px; width: 50px; height: 50px; z-index: 1000;
@@ -5820,7 +5914,7 @@
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            transition: opacity 0.6s ease-out, visibility 0.6s;
+            transition: opacity 0.2s ease-out, visibility 0.2s;
         }
 
         .app-loader.hidden {
@@ -6226,6 +6320,7 @@
             left: 0 !important;
             width: 100vw !important;
             height: 100vh !important;
+            height: 100dvh !important;
             z-index: 2147483647 !important;
             background: #000 !important;
         }
@@ -9565,7 +9660,7 @@
                 { src: 'libs/js/hls.min.js?v=1.1.5-lc1', ok: function () { return !!window.Hls; } },   // ?v= 必带:/libs 有 30 天 HTTP 缓存,补丁版(AAC-LC 信令,见 _dgHlsCustomType 注释)靠换 URL 才能到达老用户浏览器
                 { src: 'libs/js/DPlayer.min.js', ok: function () { return !!window.DPlayer; } },
                 { src: 'libs/js/ad-clip-core.js?v=8', ok: function () { return !!window.AdClipCore; } },   // 🛡️ 插播广告"分辨率突变/时间戳重启"判定 + 原生 HLS 分片头解析(window.adClipSkip 用;改了要升 ?v= 和 sw.js 版本)
-                { src: 'libs/js/seek-preview.js?v=1', ok: function () { return !!window.DgSeekPreviewCore; } }   // 🖼️ 进度条缩略图预览(window.dgSeekPreview;改了要升 ?v= 和 sw.js 版本,回归 scripts/seek-preview-test.mjs)
+                { src: 'libs/js/seek-preview.js?v=2', ok: function () { return !!window.DgSeekPreviewCore; } }   // 🖼️ 进度条缩略图预览(window.dgSeekPreview;改了要升 ?v= 和 sw.js 版本,回归 scripts/seek-preview-test.mjs)
             ];
             var L = window.dgPlayerLibs = { state: 'idle', urls: LIBS.map(function (l) { return l.src; }) };   // state:idle 没开始 / loading 在下 / ok 到齐 / fail 这次没下来
             var P = null;
@@ -9901,8 +9996,9 @@
              后台关了反馈中心(feedbackOn 假)、旧 TV 模式不显示。要排在 APP / 返回顶部 / ⚙️ 前面:后面的靠 .btn-feedback ~ 往上挪一格 -->
         <button v-if="requestsEnabled && feedbackOn && !isTVMode" type="button" class="btn-feedback" @click="openFeedback('')" title="问题反馈 / 求片" aria-label="问题反馈或求片">反馈</button>
         <!-- 📱 下载 App(右下角那一列,在⚙️ / 反馈上面;返回顶部按钮出现时再往上叠一格)。站点开了下载页(/api/config 的 app_download)
-             才有;已经在 App 里、旧 TV 模式里不显示。要排在 .btn-top 前面:.btn-app ~ .btn-top 靠它把返回顶部往上挪 -->
-        <a v-if="appDl && !isNativeApp && !isTVMode" class="btn-app" href="/app" target="_blank" rel="noopener" title="下载安卓 App(手机 / 电视盒子)" aria-label="下载安卓 App">APP</a>
+             才有;已经在 App 里、旧 TV 模式里不显示。要排在 .btn-top 前面:.btn-app ~ .btn-top 靠它把返回顶部往上挪。
+             改为站内内置页面打开(0ms 秒开/秒退、不重刷首页),独立网址 /app 仍保留给电视盒子与扫码 -->
+        <button v-if="appDl && !isNativeApp && !isTVMode" type="button" class="btn-app" @click="openAppPage()" title="下载安卓 App(手机 / 电视盒子)" aria-label="下载安卓 App">APP</button>
         <!-- Back to Top Button -->
         <button type="button" class="btn-top" @click="scrollToTop" title="返回顶部" aria-label="返回顶部">
             <i class="fas fa-arrow-up" aria-hidden="true"></i>
@@ -11423,9 +11519,9 @@
         <!-- 📣 反馈中心(求片 / 播放问题 / 其他建议,原来的求片弹窗;showRequestModal 这些名字照旧,别处的返回键 / Esc 处理都认它)。
              先选类型;播放问题自动带上打开时那一刻的播放信息(fbCtx,见 _fbSnapshot),用户只要点一下是什么问题、补一句话。
              没登录也能交(feedbackAnon:整站登录墙没开):按本机随机键记,回复只在这台设备「我的反馈」里看得到 -->
-        <div class="info-modal-overlay fb-overlay" v-if="showRequestModal" @click.self="showRequestModal = false">
+        <div class="info-modal-overlay fb-overlay" v-if="showRequestModal" @click.self="showRequestModal = false; fbStallConfirm = false">
             <div class="info-modal req-modal" role="dialog" aria-modal="true" aria-labelledby="fb-title">
-                <button class="info-modal-close" @click="showRequestModal = false" aria-label="关闭"><i class="fas fa-times"></i></button>
+                <button class="info-modal-close" @click="showRequestModal = false; fbStallConfirm = false" aria-label="关闭"><i class="fas fa-times"></i></button>
                 <div class="req-body">
                     <template v-if="feedbackOn">
                         <h3 class="req-h" id="fb-title"><i class="fas fa-comment-dots" aria-hidden="true"></i> 反馈 / 求片</h3>
@@ -11487,7 +11583,11 @@
                             <input v-else class="req-input" v-model="reqForm.name" placeholder="哪部片？（片名，必填）" maxlength="200">
                             <div class="fb-cats" role="radiogroup" aria-label="遇到了什么问题">
                                 <button v-for="c in fbCats" :key="c.v" type="button" role="radio" :aria-checked="fbCat === c.v ? 'true' : 'false'"
-                                    :class="{ on: fbCat === c.v }" @click="fbCat = c.v">{{ c.label }}</button>
+                                    :class="{ on: fbCat === c.v }" @click="fbCat = c.v; fbStallConfirm = false">{{ c.label }}</button>
+                            </div>
+                            <div v-if="fbCat === 'stall'" class="fb-stall-tip" role="note">
+                                <i class="fas fa-lightbulb" aria-hidden="true"></i>
+                                <span>卡顿多半是单个资源站临时拥堵，一般自己就能处理：先在「切换线路」换其他资源站，或开启右上角「自动选最快」。如果所有资源站都卡再提交反馈。</span>
                             </div>
                             <textarea class="req-input" v-model="reqForm.note" rows="2" maxlength="500"
                                 placeholder="简单说两句（可选）：比如从第几分钟开始、换了线路有没有用"></textarea>
@@ -11508,7 +11608,7 @@
                                 <p v-if="!fbOldMail" class="req-hint">不填也能提交，那就只在站内回复，要自己回来「{{ feedbackOn ? '我的反馈' : '我的求片' }}」里看。</p>
                             </template>
                             <p v-else-if="feedbackMail" class="req-hint">有回复时会发邮件到你的登录邮箱 {{ fbAccMail }}</p>
-                            <button class="btn btn-danger" :disabled="reqSubmitting || !fbReady()" @click="submitRequest">
+                            <button class="btn btn-danger" :disabled="reqSubmitting || !fbReady()" @click="submitRequest()">
                                 {{ reqSubmitting ? '提交中…' : reqKind === 'request' ? '提交求片' : reqKind === 'other' ? '提交建议' : fbCat ? '提交反馈' : '先选一下遇到了什么问题' }}
                             </button>
                         </div>
@@ -11552,6 +11652,31 @@
                         </div>
 
                     </template>
+                </div>
+            </div>
+            <!-- 🐢 卡顿反馈提交前确认框：提醒先切换资源站 / 打开「自动选最快」，确认所有资源站都有问题再提交 -->
+            <div v-if="fbStallConfirm" class="info-modal-overlay fb-confirm-mask" @click.self="fbStallConfirm = false">
+                <div class="info-modal fb-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="fb-stall-confirm-title">
+                    <h4 class="fb-confirm-h" id="fb-stall-confirm-title">
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i> 提交卡顿反馈前请先确认
+                    </h4>
+                    <p class="fb-confirm-p">大多数卡顿是单个资源站临时拥堵导致的，通常自己就能解决：</p>
+                    <ul class="fb-confirm-list">
+                        <li>在播放页「<b>切换线路</b>」里尝试切换其他资源站</li>
+                        <li>打开线路区右上角的「<b>自动选最快</b>」，开播时会自动测速选最快线路</li>
+                    </ul>
+                    <p class="fb-confirm-p fb-confirm-warn">请确认已尝试切换资源站和打开「自动选最快」，且<b>所有资源站都有问题、都卡顿无法观看</b>，再提交反馈给我们。</p>
+                    <div class="fb-confirm-acts">
+                        <button v-if="showDetail && !previewLocked && !autoFastOn()" type="button" class="fb-confirm-btn fb-confirm-go" @click="fbTryAutoFastest">
+                            <i class="fas fa-rocket" aria-hidden="true"></i> 开启「自动选最快」
+                        </button>
+                        <button type="button" class="fb-confirm-btn fb-confirm-back" @click="fbGoSwitchLine">
+                            {{ showDetail && !previewLocked ? '先去切换线路试试' : '返回再试试' }}
+                        </button>
+                        <button type="button" class="fb-confirm-btn fb-confirm-submit" :disabled="reqSubmitting" @click="fbConfirmStallSubmit">
+                            确认所有资源站都不行，继续提交
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -11602,6 +11727,10 @@
             </div>
         </teleport>
 
+        <!-- 📱 站内内置「App 下载」页(teleport 到 body:不挡播放页覆盖层规则、不离开 SPA、一点秒回首页) -->
+        <teleport to="body">
+            <dg-app-page v-if="appPageOpen" :info="appDl" @close="closeAppPage"></dg-app-page>
+        </teleport>
         <!-- 🚫 被封禁锁屏：服务端 /api/config 返回 banned 时挡住整站 -->
         <div v-if="userBanned" class="ban-lock">
             <div class="ban-lock-box">
@@ -11827,14 +11956,14 @@
 
                 <!-- 3. 底部：控制面板(直播模式隐藏，改用下方直播面板) -->
                 <div class="controls-area" v-if="!(currentGroup && currentGroup._isLive)">
-                    <!-- 剧集简介 -->
+                    <!-- 剧集详情与简介(首帧用多线路聚合立刻显示,后台 /api/meta 补齐导演/编剧/主演/类型/地区/语言/上映/片长/又名/完整中文简介) -->
                     <div class="mb-4" data-sec="intro" v-if="currentSource">
-                        <div class="panel-title">剧情简介</div>
-                        <p
-                            style="color: var(--text-7); font-size: 13px; line-height: 1.7; max-height: 80px; overflow-y: auto; margin: 0;">
-                            <span v-if="loadingDetail"><i class="fas fa-spinner fa-spin"></i> 加载中...</span>
-                            <span v-else>{{ stripHtml(currentSource.vod_content) || (previewLocked ? '登录后查看完整简介' : '暂无简介信息') }}</span>
-                        </p>
+                        <div class="panel-title">影片详情</div>
+                        <dg-work-meta
+                            :title="(currentGroup && currentGroup.name) || ''"
+                            :source-key="(currentSource && (currentSource.site_key + ':' + currentSource.vod_id + ':' + (currentSource.vod_content ? currentSource.vod_content.length : 0))) || ''"
+                            :loading="loadingDetail"
+                            :preview-locked="previewLocked"></dg-work-meta>
                     </div>
 
                     <!-- 线路选择 -->
@@ -12219,6 +12348,90 @@
         html[data-style="magazine"] .rel-sec { margin-top: 40px; }
         html[data-style="magazine"] .controls-area > .rel-sec > .panel-title::before { content: counter(magsec, decimal-leading-zero) " — 延伸阅读 · MORE LIKE THIS"; }
         html[data-style="magazine"] .rel-name { font-family: var(--mag-serif); font-weight: 700; }
+
+        /* 📖 播放页作品详情卡(<dg-work-meta>,仅用主题变量,适配 5 套风格与深浅色) */
+        .wmeta-card { background: var(--surface-1); border: 1px solid var(--line-2); border-radius: calc(12px * var(--radius-k)); padding: 16px 18px; }
+        .wmeta-top { display: flex; gap: 18px; align-items: flex-start; }
+        .wmeta-poster { flex: 0 0 128px; width: 128px; aspect-ratio: 2 / 3; border-radius: calc(8px * var(--radius-k)); overflow: hidden; background: var(--surface-2); border: 1px solid var(--line-2); }
+        .wmeta-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .wmeta-info { flex: 1; min-width: 0; }
+        .wmeta-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-bottom: 8px; }
+        .wmeta-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-1); line-height: 1.3; }
+        .wmeta-orig { font-size: 14px; color: var(--text-7); font-weight: 500; word-break: break-word; }
+        .wmeta-year { font-size: 14px; color: var(--text-8); }
+        .wmeta-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .wmeta-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: calc(5px * var(--radius-k)); font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--text-3); border: 1px solid var(--line-2); }
+        .wmeta-badge.wmeta-db { color: var(--gold, #ffd36b); border-color: rgba(245, 197, 24, 0.35); background: rgba(245, 197, 24, 0.08); }
+        .wmeta-badge.wmeta-tm { color: var(--accent-text); border-color: rgba(var(--accent-rgb), 0.3); background: rgba(var(--accent-rgb), 0.08); }
+        .wmeta-dl { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; line-height: 1.55; }
+        .wmeta-row { display: flex; gap: 8px; align-items: baseline; }
+        .wmeta-row dt { flex: 0 0 auto; color: var(--text-8); font-weight: 500; min-width: 34px; }
+        .wmeta-row dt::after { content: "："; }
+        .wmeta-row dd { margin: 0; color: var(--text-3); flex: 1; min-width: 0; word-break: break-word; }
+        .wmeta-sep { color: var(--text-8); opacity: 0.6; }
+        .wmeta-lk { display: inline; padding: 0; margin: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer; text-align: left; }
+        .wmeta-lk:hover { text-decoration: underline; }
+        .wmeta-more-inline { display: inline; padding: 0 0 0 6px; border: 0; background: none; color: var(--text-8); font-size: 12px; cursor: pointer; }
+        .wmeta-more-inline:hover { color: var(--text-1); }
+        .wmeta-syn { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-2); }
+        .wmeta-syn-hd { font-size: 13px; font-weight: 600; color: var(--text-3); margin-bottom: 6px; }
+        .wmeta-syn-txt { margin: 0; color: var(--text-7); font-size: 13.5px; line-height: 1.75; white-space: pre-line; word-break: break-word; }
+        .wmeta-syn-txt.clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+        .wmeta-toggle { margin-top: 8px; padding: 3px 10px; border: 1px solid var(--line-3); border-radius: calc(999px * var(--radius-k)); background: transparent; color: var(--text-7); font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: color 0.15s, border-color 0.15s; }
+        .wmeta-toggle:hover { color: var(--text-1); border-color: var(--line-6); }
+        @media (max-width: 640px) {
+            .wmeta-card { padding: 13px 14px; }
+            .wmeta-top { gap: 12px; }
+            .wmeta-poster { flex: 0 0 88px; width: 88px; }
+            .wmeta-title { font-size: 15.5px; }
+            .wmeta-orig, .wmeta-year { font-size: 12.5px; }
+            .wmeta-dl { font-size: 12.5px; gap: 4px; }
+            .wmeta-syn-txt { font-size: 13px; }
+        }
+        html[data-style="mono"] .wmeta-card { border-color: var(--text-1); }
+        html[data-style="mono"] .wmeta-poster { border-color: var(--text-1); }
+        html[data-style="neon"] .wmeta-card { border-color: rgba(var(--neon-cyan-rgb), 0.25); }
+        html[data-style="film"] .wmeta-poster { border: 3px solid var(--print); border-bottom-width: 9px; }
+        html[data-style="magazine"] .wmeta-title { font-family: var(--mag-serif); }
+
+        /* 📱 站内内置「App 下载」页(<dg-app-page>) */
+        .app-pg { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10050; background: var(--bg); color: var(--text-1); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+        .app-pg-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 12px 18px; background: var(--bg); border-bottom: 1px solid var(--line-2); }
+        .app-pg-back { display: inline-flex; align-items: center; gap: 6px; padding: 7px 15px 7px 12px; border: 1px solid var(--line-3); border-radius: calc(999px * var(--radius-k)); background: var(--surface-1); color: var(--text-1); font-size: 14px; font-weight: 500; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+        .app-pg-back:hover { border-color: var(--accent); background: var(--surface-2); }
+        .app-pg-ext { margin-left: auto; font-size: 12.5px; color: var(--text-8); text-decoration: none; }
+        .app-pg-ext:hover { color: var(--text-1); text-decoration: underline; }
+        .app-pg-w { max-width: 820px; margin: 0 auto; padding: 20px 18px 56px; line-height: 1.7; }
+        .app-pg-hd { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+        .app-pg-hd img { width: 56px; height: 56px; border-radius: calc(14px * var(--radius-k)); flex-shrink: 0; }
+        .app-pg-title { margin: 0; font-size: 23px; font-weight: 700; color: var(--text-1); line-height: 1.3; }
+        .app-pg-sub { color: var(--text-7); font-size: 14px; margin-top: 2px; }
+        .app-pg-list { display: flex; flex-direction: column; gap: 14px; }
+        .app-pg-box { background: var(--surface-1); border: 1px solid var(--line-2); border-radius: calc(14px * var(--radius-k)); padding: 18px 20px; }
+        .app-pg-box h2 { font-size: 18px; margin: 0 0 6px; color: var(--text-1); font-weight: 700; }
+        .app-pg-tag { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: calc(6px * var(--radius-k)); margin-left: 8px; vertical-align: middle; background: rgba(34, 197, 94, 0.16); color: #4ade80; }
+        .app-pg-tag.no { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+        .app-pg-box p { margin: 4px 0; color: var(--text-3); font-size: 14.5px; }
+        .app-pg-box ol, .app-pg-box ul { margin: 6px 0 0; padding-left: 20px; color: var(--text-3); font-size: 14.5px; }
+        .app-pg-dl { display: inline-flex; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 11px 22px; border: 0; border-radius: calc(12px * var(--radius-k)); background: var(--accent); color: var(--on-accent); font-size: 16.5px; font-weight: 700; text-decoration: none; cursor: pointer; }
+        .app-pg-dl:hover { opacity: 0.92; color: var(--on-accent); }
+        .app-pg-dl small { font-weight: 400; font-size: 12.5px; opacity: 0.88; }
+        .app-pg-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+        .app-pg-txt { flex: 1 1 300px; min-width: 0; }
+        .app-pg-qr { width: 144px; height: 144px; background: #fff; border-radius: 10px; padding: 7px; box-sizing: border-box; flex-shrink: 0; }
+        .app-pg-qr img { width: 100%; height: 100%; display: block; }
+        .app-pg-box code { background: var(--surface-2); padding: 1px 6px; border-radius: 4px; color: var(--gold, #ffd36b); font-size: 13.5px; }
+        .app-pg-note { color: var(--text-8); font-size: 13px; margin-top: 4px; }
+        .app-pg-why { background: var(--surface-2); border-radius: calc(10px * var(--radius-k)); padding: 10px 14px; margin: 10px 0; }
+        .app-pg-why b { font-size: 14.5px; color: var(--text-1); }
+        .app-pg-how { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+        .app-pg-col { flex: 1 1 310px; min-width: 0; }
+        .app-pg-col h3 { font-size: 15.5px; margin: 6px 0; color: var(--text-1); }
+        .app-pg-ills { display: flex; gap: 10px; margin: 6px 0; }
+        .app-pg-ill { width: 46%; max-width: 146px; height: auto; }
+        .app-pg-ft { color: var(--text-8); font-size: 13px; margin-top: 20px; }
+        .app-pg-ft a { color: var(--text-7); }
+        .app-pg.is-apple .app-pg-apple { order: -1; }
     </style>
     <script type="text/x-template" id="tpl-dg-comments">
         <section class="ucm" aria-label="评论">
@@ -12318,6 +12531,168 @@
                     <span class="rel-name">{{ it.name }}</span>
                     <span class="rel-sub">{{ sub(it) }}</span>
                 </button>
+            </div>
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-dg-work-meta">
+        <div class="wmeta-card">
+            <div class="wmeta-top" v-if="hasCardHeader">
+                <div class="wmeta-poster" v-if="posterUrl && !posterErr">
+                    <img :src="posterUrl" :alt="displayTitle" loading="lazy" decoding="async" @error="onPosterErr">
+                </div>
+                <div class="wmeta-info">
+                    <div class="wmeta-head" v-if="displayTitle">
+                        <h3 class="wmeta-title">{{ displayTitle }}</h3>
+                        <span v-if="origTitle" class="wmeta-orig">{{ origTitle }}</span>
+                        <span v-if="displayYear" class="wmeta-year">({{ displayYear }})</span>
+                    </div>
+                    <div class="wmeta-badges" v-if="hasBadges">
+                        <span v-if="doubanScore" class="wmeta-badge wmeta-db" title="豆瓣评分"><i class="fas fa-star" aria-hidden="true"></i> 豆瓣 {{ doubanScore.toFixed(1) }}</span>
+                        <span v-if="tmdbScore" class="wmeta-badge wmeta-tm" title="TMDB 评分">TMDB {{ tmdbScore.toFixed(1) }}</span>
+                        <span v-if="remarks" class="wmeta-badge">{{ remarks }}</span>
+                        <span v-if="duration" class="wmeta-badge"><i class="fas fa-clock" aria-hidden="true"></i> {{ duration }}</span>
+                    </div>
+                    <dl class="wmeta-dl" v-if="hasMetaRows">
+                        <div class="wmeta-row" v-if="directors.length">
+                            <dt>导演</dt>
+                            <dd><template v-for="(p, i) in directors" :key="'d' + i"><span v-if="i" class="wmeta-sep"> / </span><button type="button" class="wmeta-lk" @click="searchPerson(p)">{{ p }}</button></template></dd>
+                        </div>
+                        <div class="wmeta-row" v-if="writers.length">
+                            <dt>编剧</dt>
+                            <dd><template v-for="(p, i) in writers" :key="'w' + i"><span v-if="i" class="wmeta-sep"> / </span><button type="button" class="wmeta-lk" @click="searchPerson(p)">{{ p }}</button></template></dd>
+                        </div>
+                        <div class="wmeta-row" v-if="cast.length">
+                            <dt>主演</dt>
+                            <dd><template v-for="(p, i) in shownCast" :key="'c' + i"><span v-if="i" class="wmeta-sep"> / </span><button type="button" class="wmeta-lk" @click="searchPerson(p)">{{ p }}</button></template><button v-if="cast.length > 8 && !castAll" type="button" class="wmeta-more-inline" @click="castAll = true">等{{ cast.length }}人</button></dd>
+                        </div>
+                        <div class="wmeta-row" v-if="genres.length">
+                            <dt>类型</dt>
+                            <dd>{{ genres.join(' / ') }}</dd>
+                        </div>
+                        <div class="wmeta-row" v-if="countries.length">
+                            <dt>地区</dt>
+                            <dd>{{ countries.join(' / ') }}</dd>
+                        </div>
+                        <div class="wmeta-row" v-if="languages.length">
+                            <dt>语言</dt>
+                            <dd>{{ languages.join(' / ') }}</dd>
+                        </div>
+                        <div class="wmeta-row" v-if="pubdate">
+                            <dt>上映</dt>
+                            <dd>{{ pubdate }}</dd>
+                        </div>
+                        <div class="wmeta-row" v-if="aka.length">
+                            <dt>又名</dt>
+                            <dd>{{ aka.join(' / ') }}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+            <div class="wmeta-syn" :style="hasCardHeader ? '' : 'margin-top:0;padding-top:0;border-top:0'">
+                <div class="wmeta-syn-hd">{{ synLabel }}</div>
+                <p class="wmeta-syn-txt" :class="{ clamped: !expanded && isLong }">
+                    <span v-if="loading && !overview"><i class="fas fa-spinner fa-spin"></i> 加载中...</span>
+                    <span v-else>{{ overview || (previewLocked ? '登录后查看完整简介' : '暂无简介信息') }}</span>
+                </p>
+                <button v-if="isLong" type="button" class="wmeta-toggle" @click="expanded = !expanded">
+                    {{ expanded ? '收起简介' : '展开全部' }} <i :class="['fas', expanded ? 'fa-chevron-up' : 'fa-chevron-down']" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    </script>
+    <script type="text/x-template" id="tpl-dg-app-page">
+        <div class="app-pg" :class="{ 'is-apple': isApple }" role="dialog" aria-modal="true" aria-label="下载 E视界 App">
+            <div class="app-pg-bar">
+                <button type="button" class="app-pg-back" @click="$emit('close')"><i class="fas fa-arrow-left" aria-hidden="true"></i> 返回首页</button>
+                <a class="app-pg-ext" href="/app" target="_blank" rel="noopener">独立下载页 ↗</a>
+            </div>
+            <div class="app-pg-w">
+                <div class="app-pg-hd">
+                    <img src="libs/img/logo-128.jpg" alt="">
+                    <div>
+                        <div class="app-pg-title">下载 E视界</div>
+                        <div class="app-pg-sub">安卓手机、平板、安卓电视 / 盒子装 App；苹果设备和其它电视用浏览器看</div>
+                    </div>
+                </div>
+                <div class="app-pg-list">
+                    <div class="app-pg-box">
+                        <div class="app-pg-row">
+                            <div class="app-pg-txt">
+                                <h2>📱 安卓手机 / 平板 <span class="app-pg-tag">有 App</span></h2>
+                                <p>需要 Android {{ minAndroid }} 及以上。下载后点开安装，第一次装要在系统设置里允许「安装未知来源应用」。</p>
+                                <a class="app-pg-dl" :href="dlHref"><i class="fas fa-download" aria-hidden="true"></i> 下载安卓 App<small v-if="metaLine">{{ metaLine }}</small></a>
+                                <div class="app-pg-note">装过 1.1.194 及更早版本的：先卸载旧版再装；从 1.1.195 起签名固定，以后直接覆盖安装</div>
+                                <div class="app-pg-note">也可以用别的手机扫右边的码，直接打开下载页</div>
+                            </div>
+                            <div class="app-pg-qr" v-if="qrUrl"><img :src="qrUrl" alt="下载页二维码"></div>
+                        </div>
+                    </div>
+                    <div class="app-pg-box">
+                        <h2>📺 安卓电视 / 电视盒子 <span class="app-pg-tag">有 App</span></h2>
+                        <p>同一个安装包（Android {{ minAndroid }} 及以上，小米盒子、当贝、斐讯 T1 这类老盒子都能用），打开后自动进入电视版，遥控器操作：方向键选、OK 确定、返回键退一层。</p>
+                        <ol>
+                            <li>盒子自带浏览器打开 <code>{{ host }}/app</code>，点「下载安卓 App」</li>
+                            <li>装了「下载器」类 App 的，直接输入 <code>{{ host }}/app.apk</code></li>
+                            <li>或者在手机上下载，再用 U 盘 / 当贝助手之类的工具传到盒子上安装</li>
+                        </ol>
+                        <a class="app-pg-dl" :href="dlHref"><i class="fas fa-download" aria-hidden="true"></i> 下载安卓 App<small v-if="metaLine">{{ metaLine }}</small></a>
+                    </div>
+                    <div class="app-pg-box app-pg-apple">
+                        <h2>🍎 iPhone / iPad <span class="app-pg-tag no">暂时没有 App</span></h2>
+                        <p>请用浏览器观看：Safari 打开 <code>{{ host }}</code> 就能看。想像 App 一样从桌面一点就开，看下面的「添加到桌面」。</p>
+                    </div>
+                    <div class="app-pg-box app-pg-apple">
+                        <h2>📺 Apple TV <span class="app-pg-tag no">暂时没有 App</span></h2>
+                        <p>Apple TV 上没有浏览器，也还没有 App。可以在 iPhone / iPad / Mac 的 Safari 里打开网站播放，再点播放器的投屏（AirPlay）投到 Apple TV。</p>
+                    </div>
+                    <div class="app-pg-box app-pg-apple">
+                        <h2>📌 添加到桌面 <span class="app-pg-tag">不用装 App，苹果也能用</span></h2>
+                        <p>在网站首页直接按下面步骤放到桌面，以后点图标打开就是首页。</p>
+                        <div class="app-pg-why"><b>比每次在浏览器里打开好在哪：</b><ul>
+                            <li>桌面上有图标，一点就开，不用再输网址、翻书签</li>
+                            <li>全屏显示，没有地址栏和标签页，看剧画面更大，用起来和 App 一样</li>
+                            <li>打开更快：网站外壳存在手机里，网不好的时候也能先打开</li>
+                            <li>iPhone / iPad 想收「追剧更新提醒」，必须先添加到主屏幕</li>
+                            <li>不占存储、不用更新，打开就是最新版</li>
+                        </ul></div>
+                        <button v-if="canPwa" type="button" class="app-pg-dl" @click="installPwa"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i> 一键添加到桌面</button>
+                        <div class="app-pg-how">
+                            <div class="app-pg-col">
+                                <h3>Safari（iPhone / iPad）</h3>
+                                <div class="app-pg-ills">
+                                    <svg class="app-pg-ill" viewBox="0 0 160 280" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="4" y="4" width="152" height="272" rx="22" fill="#2a2a33"/><rect x="12" y="14" width="136" height="252" rx="14" fill="#101014"/><rect x="22" y="44" width="116" height="40" rx="6" fill="#26262e"/><rect x="22" y="92" width="54" height="72" rx="6" fill="#26262e"/><rect x="84" y="92" width="54" height="72" rx="6" fill="#26262e"/><rect x="12" y="222" width="136" height="44" rx="0" fill="#1d1d24"/><rect x="30" y="200" width="100" height="16" rx="8" fill="#2f2f38"/><text x="80" y="212" font-size="9" fill="#9a9aa3" text-anchor="middle">{{ shortHost }}</text><path d="M30 244 l-6 -6 l6 -6" stroke="#9a9aa3" stroke-width="2" fill="none"/><rect x="72" y="238" width="16" height="16" rx="3" fill="none" stroke="#4da3ff" stroke-width="2"/><path d="M80 246 v-14 M75 237 l5 -5 l5 5" stroke="#4da3ff" stroke-width="2" fill="none"/><circle cx="118" cy="246" r="2" fill="#9a9aa3"/><circle cx="125" cy="246" r="2" fill="#9a9aa3"/><circle cx="132" cy="246" r="2" fill="#9a9aa3"/><circle cx="80" cy="244" r="15" fill="none" stroke="#ff3b3f" stroke-width="3"/><circle cx="125" cy="246" r="11" fill="none" stroke="#ff3b3f" stroke-width="3"/></svg>
+                                    <svg class="app-pg-ill" viewBox="0 0 160 280" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="4" y="4" width="152" height="272" rx="22" fill="#2a2a33"/><rect x="12" y="14" width="136" height="252" rx="14" fill="#101014"/><rect x="12" y="104" width="136" height="162" rx="14" fill="#1f1f26"/><rect x="22" y="118" width="116" height="24" rx="6" fill="#2a2a33"/><text x="32" y="134" font-size="10" fill="#c9c9d0">拷贝</text><rect x="22" y="148" width="116" height="24" rx="6" fill="#2a2a33"/><text x="32" y="164" font-size="10" fill="#c9c9d0">添加到书签</text><rect x="22" y="178" width="116" height="24" rx="6" fill="#3a1517" stroke="#ff3b3f" stroke-width="2"/><text x="32" y="194" font-size="10" fill="#fff" font-weight="700">添加到主屏幕</text><rect x="118" y="184" width="12" height="12" rx="3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M124 187 v6 M121 190 h6" stroke="#fff" stroke-width="1.5"/><rect x="22" y="208" width="116" height="24" rx="6" fill="#2a2a33"/><text x="32" y="224" font-size="10" fill="#c9c9d0">打印</text></svg>
+                                </div>
+                                <ol>
+                                    <li>点底部的「分享」按钮（方框加向上箭头；新版 iOS 在地址栏旁的「⋯」里）</li>
+                                    <li>往下滑，选「添加到主屏幕」，打开「作为网页 App 打开」，再点右上角「添加」</li>
+                                    <li>回到桌面，点 E视界 图标打开</li>
+                                </ol>
+                            </div>
+                            <div class="app-pg-col">
+                                <h3>Chrome（安卓手机 / 平板）</h3>
+                                <div class="app-pg-ills">
+                                    <svg class="app-pg-ill" viewBox="0 0 160 280" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="4" y="4" width="152" height="272" rx="22" fill="#2a2a33"/><rect x="12" y="14" width="136" height="252" rx="14" fill="#101014"/><rect x="12" y="14" width="136" height="30" fill="#1d1d24"/><rect x="20" y="21" width="100" height="16" rx="8" fill="#2f2f38"/><text x="70" y="33" font-size="9" fill="#9a9aa3" text-anchor="middle">{{ shortHost }}</text><circle cx="137" cy="23" r="2" fill="#fff"/><circle cx="137" cy="29" r="2" fill="#fff"/><circle cx="137" cy="35" r="2" fill="#fff"/><circle cx="137" cy="29" r="11" fill="none" stroke="#ff3b3f" stroke-width="3"/><rect x="22" y="54" width="116" height="40" rx="6" fill="#26262e"/><rect x="22" y="102" width="54" height="72" rx="6" fill="#26262e"/><rect x="84" y="102" width="54" height="72" rx="6" fill="#26262e"/></svg>
+                                    <svg class="app-pg-ill" viewBox="0 0 160 280" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="4" y="4" width="152" height="272" rx="22" fill="#2a2a33"/><rect x="12" y="14" width="136" height="252" rx="14" fill="#101014"/><rect x="12" y="14" width="136" height="30" fill="#1d1d24"/><rect x="50" y="30" width="94" height="150" rx="8" fill="#2a2a33"/><text x="60" y="52" font-size="10" fill="#c9c9d0">新标签页</text><text x="60" y="76" font-size="10" fill="#c9c9d0">历史记录</text><text x="60" y="100" font-size="10" fill="#c9c9d0">书签</text><rect x="54" y="110" width="86" height="24" rx="5" fill="#3a1517" stroke="#ff3b3f" stroke-width="2"/><text x="60" y="126" font-size="10" fill="#fff" font-weight="700">添加到主屏幕</text><text x="60" y="152" font-size="10" fill="#c9c9d0">设置</text><text x="60" y="172" font-size="9" fill="#9a9aa3">(有的版本叫「安装应用」)</text></svg>
+                                </div>
+                                <ol>
+                                    <li>点右上角的「⋮」</li>
+                                    <li>选「添加到主屏幕」（有的版本叫「安装应用」），再点「安装」/「添加」</li>
+                                    <li>回到桌面，点 E视界 图标打开</li>
+                                </ol>
+                            </div>
+                        </div>
+                        <p class="app-pg-note">电脑上的 Chrome / Edge：点地址栏右边的「安装」小图标，或菜单 →「投放、保存和分享」→「将页面安装为应用」。</p>
+                    </div>
+                    <div class="app-pg-box">
+                        <h2>🖥️ 其它智能电视 / 电脑 <span class="app-pg-tag no">用浏览器</span></h2>
+                        <p>三星、LG 等非安卓电视，以及 Windows / Mac 电脑：用浏览器打开 <code>{{ host }}</code>。电视浏览器会自动进入电视版；也可以直接打开 <code>{{ host }}/tv/</code>。</p>
+                    </div>
+                </div>
+                <div class="app-pg-ft">
+                    <div v-if="latest && latest.sha256" style="margin-bottom:4px">安装包 SHA-256：<code style="word-break:break-all">{{ latest.sha256 }}</code></div>
+                    历史版本：<a href="https://github.com/EdNovas/e-show/releases" target="_blank" rel="noopener">GitHub Releases</a>
+                </div>
             </div>
         </div>
     </script>
@@ -12521,6 +12896,240 @@
                 pic(it) { return this.$root.rowPosterUrl(it.poster); },
                 sub(it) { return [it.year || '', it.sub || ''].filter(Boolean).join(' · '); },
                 open(it) { this.$root.openRelated(it); }
+            }
+        };
+        // 📖 播放页作品详情卡(独立子组件:不碰首页大模板;首帧先聚当前所有线路里的最长简介与元数据,后台 /api/meta 补齐完整资料)
+        window.DgWorkMeta = {
+            template: '#tpl-dg-work-meta',
+            props: { title: String, sourceKey: String, loading: Boolean, previewLocked: Boolean },
+            data() { return { remote: null, expanded: false, castAll: false, posterErr: false, posterAlt: '' }; },
+            beforeCreate() { this.seq = 0; },
+            watch: {
+                title: { immediate: true, handler() { this.start(); } },
+                sourceKey() { this.posterErr = false; this.posterAlt = ''; }
+            },
+            beforeUnmount() { this.seq++; clearTimeout(this._t); },
+            computed: {
+                local() {
+                    void this.sourceKey;
+                    const r = this.$root, g = r.currentGroup, cur = r.currentSource;
+                    const list = [cur].concat((g && g.sources) || []).filter(Boolean);
+                    const splitVals = (raw, max) => {
+                        const out = [], seen = {};
+                        String(raw || '').split(/[,，/、;；|]+/).forEach(s => {
+                            const t = s.trim();
+                            if (!t || t.length > 48 || /^(?:未知|内详|暂无|其他|其它|不详|无|n\/a|-+)$/i.test(t) || seen[t]) return;
+                            seen[t] = 1;
+                            if (out.length < max) out.push(t);
+                        });
+                        return out;
+                    };
+                    const cleanText = (raw) => {
+                        if (!raw) return '';
+                        let s = String(raw).replace(/<br\s*\/?>/gi, '\n').replace(/<\/p\s*>/gi, '\n').replace(/<[^>]*>/g, '')
+                            .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#0?39;|&apos;/gi, "'").replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+                            .replace(/\r\n?/g, '\n').replace(/\u3000+/g, ' ').replace(/[ \t]+/g, ' ');
+                        s = s.split('\n').map(l => l.trim()).filter(Boolean).join('\n')
+                            .replace(/^(?:剧情简介|电影简介|剧集简介|影片简介|内容简介|故事简介|简介)\s*[:：]\s*/i, '').trim();
+                        if (s.length < 8 || /^(?:暂无|无简介|没有简介|暂无简介)/.test(s)) return '';
+                        return s;
+                    };
+                    let bestSyn = '', year = 0, remarks = '', doubanScore = 0, pubdate = '', duration = '', pic = (g && g.pic) || '';
+                    const dirs = [], cast = [], countries = [], langs = [], genres = [], aka = [];
+                    list.forEach(s => {
+                        const syn = cleanText(s.vod_content || s.vod_blurb);
+                        if (syn.length > bestSyn.length) bestSyn = syn;
+                        if (!year && s.vod_year) { const m = /(?:19|20)\d{2}/.exec(String(s.vod_year)); if (m) year = +m[0]; }
+                        if (!remarks && s.vod_remarks) remarks = String(s.vod_remarks).trim().slice(0, 32);
+                        if (!doubanScore) { const sc = Number(s.vod_douban_score || s.vod_score); if (sc >= 1 && sc <= 10) doubanScore = Math.round(sc * 10) / 10; }
+                        if (!pubdate && s.vod_pubdate && /\d{4}/.test(String(s.vod_pubdate))) pubdate = String(s.vod_pubdate).trim().slice(0, 32);
+                        if (!duration && s.vod_duration) duration = /^\d+$/.test(String(s.vod_duration).trim()) ? (String(s.vod_duration).trim() + ' 分钟') : String(s.vod_duration).trim().slice(0, 32);
+                        if (!pic && s.vod_pic) pic = s.vod_pic;
+                        if (s.vod_director) dirs.push(s.vod_director);
+                        if (s.vod_actor) cast.push(s.vod_actor);
+                        if (s.vod_area) countries.push(s.vod_area);
+                        if (s.vod_lang) langs.push(s.vod_lang);
+                        if (s.vod_class) genres.push(s.vod_class);
+                        if (s.vod_sub) aka.push(s.vod_sub);
+                    });
+                    return {
+                        overview: bestSyn,
+                        year,
+                        remarks,
+                        doubanScore,
+                        pubdate,
+                        duration,
+                        pic,
+                        directors: splitVals(dirs.join(','), 5),
+                        cast: splitVals(cast.join(','), 12),
+                        countries: splitVals(countries.join(','), 4),
+                        languages: splitVals(langs.join(','), 4),
+                        genres: splitVals(genres.join(','), 6).filter(x => !/^(?:电影|电视剧|连续剧|国产剧|韩剧|日剧|美剧|动漫|综艺|短剧|高清|蓝光)$/i.test(x)),
+                        aka: splitVals(aka.join(','), 5).filter(x => x !== this.title)
+                    };
+                },
+                displayTitle() { return (this.remote && this.remote.title) || this.title || ''; },
+                origTitle() { return (this.remote && this.remote.orig) || ''; },
+                displayYear() { return (this.remote && this.remote.year) || this.local.year || 0; },
+                doubanScore() { return (this.remote && this.remote.rating && this.remote.rating.douban) || this.local.doubanScore || 0; },
+                tmdbScore() { return (this.remote && this.remote.rating && this.remote.rating.tmdb) || 0; },
+                remarks() { return this.local.remarks || (this.remote && this.remote.remarks) || ''; },
+                duration() { return (this.remote && this.remote.duration) || this.local.duration || ''; },
+                directors() { return (this.remote && this.remote.directors && this.remote.directors.length) ? this.remote.directors : this.local.directors; },
+                writers() { return (this.remote && this.remote.writers && this.remote.writers.length) ? this.remote.writers : []; },
+                cast() { return (this.remote && this.remote.cast && this.remote.cast.length) ? this.remote.cast : this.local.cast; },
+                shownCast() { return this.castAll ? this.cast : this.cast.slice(0, 8); },
+                genres() { return (this.remote && this.remote.genres && this.remote.genres.length) ? this.remote.genres : this.local.genres; },
+                countries() { return (this.remote && this.remote.countries && this.remote.countries.length) ? this.remote.countries : this.local.countries; },
+                languages() { return (this.remote && this.remote.languages && this.remote.languages.length) ? this.remote.languages : this.local.languages; },
+                pubdate() { return (this.remote && this.remote.pubdate) || this.local.pubdate || ''; },
+                aka() { return (this.remote && this.remote.aka && this.remote.aka.length) ? this.remote.aka : this.local.aka; },
+                overview() {
+                    const a = (this.remote && this.remote.overview) || '', b = this.local.overview || '';
+                    if (!a) return b;
+                    if (!b) return a;
+                    const ha = (a.match(/[\u4e00-\u9fff]/g) || []).length, hb = (b.match(/[\u4e00-\u9fff]/g) || []).length;
+                    if (ha >= 12 && hb < 12) return a;
+                    if (hb >= 12 && ha < 12) return b;
+                    return (ha + 20) >= hb ? a : b;
+                },
+                isLong() { return this.overview.length > 130 || (this.overview.match(/\n/g) || []).length >= 3; },
+                synLabel() {
+                    const h = this.$root._danmakuHints ? this.$root._danmakuHints() : '';
+                    const k = (/\|k:([a-z]+)/.exec(h) || [])[1] || '';
+                    return k === 'movie' || k === 'amovie' ? '电影简介' : '剧情简介';
+                },
+                posterUrl() {
+                    if (this.posterAlt) return this.posterAlt;
+                    if (this.remote && this.remote.poster) return this.$root.rowPosterUrl(this.remote.poster);
+                    const p = this.local.pic;
+                    if (!p) return '';
+                    try { return window.DgImgVia ? window.DgImgVia.first(p) : p; } catch (e) { return p; }
+                },
+                hasBadges() { return !!(this.doubanScore || this.tmdbScore || this.remarks || this.duration); },
+                hasMetaRows() { return !!(this.directors.length || this.writers.length || this.cast.length || this.genres.length || this.countries.length || this.languages.length || this.pubdate || this.aka.length); },
+                hasCardHeader() { return !!(this.hasMetaRows || this.hasBadges || (this.posterUrl && !this.posterErr) || this.origTitle); }
+            },
+            methods: {
+                start() {
+                    clearTimeout(this._t);
+                    this.remote = null;
+                    this.expanded = false;
+                    this.castAll = false;
+                    this.posterErr = false;
+                    this.posterAlt = '';
+                    const my = ++this.seq;
+                    if (!this.title) return;
+                    // 延迟 250ms 发起,让视频起播 m3u8 占先
+                    this._t = setTimeout(() => this.load(my, false), 250);
+                },
+                srcs() {
+                    const r = this.$root, out = [], seen = {};
+                    [r.currentSource].concat((r.currentGroup && r.currentGroup.sources) || []).forEach(s => {
+                        const k = s && s.site_key, id = s && s.vod_id;
+                        if (out.length >= 5 || !k || !id || !/^[\w-]+$/.test(k) || !/^[\w-]+$/.test(String(id)) || seen[k] || r._isKzSource(s)) return;
+                        seen[k] = 1;
+                        out.push(k + ':' + id);
+                    });
+                    return out.join(',');
+                },
+                async load(my, again) {
+                    try {
+                        const h = this.$root._danmakuHints ? this.$root._danmakuHints() : '';
+                        const kind = (/\|k:([a-z]+)/.exec(h) || [])[1] || '';
+                        const year = (/\|y:(\d{4})/.exec(h) || [])[1] || (this.local.year ? String(this.local.year) : '');
+                        const url = '/api/meta?name=' + encodeURIComponent(this.title)
+                            + '&year=' + encodeURIComponent(year)
+                            + '&kind=' + encodeURIComponent(kind === 'amovie' ? 'movie' : kind)
+                            + '&src=' + encodeURIComponent(this.srcs());
+                        const res = await fetch(url);
+                        const d = res.ok ? await res.json() : null;
+                        if (my !== this.seq || !d || !d.ok) return;
+                        this.remote = Object.freeze(d);
+                        if (d.poster) { this.posterErr = false; this.posterAlt = ''; }
+                        if (d.pending && !again) this._t = setTimeout(() => this.load(my, true), 16000);
+                    } catch (e) { }
+                },
+                onPosterErr() {
+                    if (this.remote && this.remote.poster && !this.posterAlt && this.local.pic) {
+                        this.posterAlt = window.DgImgVia ? window.DgImgVia.first(this.local.pic) : this.local.pic;
+                        return;
+                    }
+                    this.posterErr = true;
+                },
+                searchPerson(name) {
+                    if (this.$root && this.$root.searchPerson) this.$root.searchPerson(name);
+                }
+            }
+        };
+        // 📱 全局捕获 PWA 安装事件,用户稍后点开站内「App 下载」页时照样能「一键添加到桌面」
+        window._dgPwaPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window._dgPwaPrompt = e; });
+        window.DgAppPage = {
+            template: '#tpl-dg-app-page',
+            props: { info: Object },
+            emits: ['close'],
+            data() {
+                const ua = navigator.userAgent || '';
+                const isApple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+                const host = location.host || '';
+                return {
+                    isApple,
+                    host,
+                    shortHost: host.slice(0, 24),
+                    latest: (window._dgAppLatest && (Date.now() - window._dgAppLatest.ts) < 600000) ? window._dgAppLatest.data : null,
+                    qrUrl: '',
+                    canPwa: !!window._dgPwaPrompt
+                };
+            },
+            computed: {
+                minAndroid() { return (this.latest && this.latest.minAndroid) || (this.info && this.info.minAndroid) || '7.0'; },
+                dlHref() { return (this.latest && (this.latest.versionUrl || this.latest.url)) || '/app.apk'; },
+                metaLine() {
+                    const d = this.latest || this.info || {};
+                    const sz = Number(d.size) > 0 ? (Number(d.size) / 1048576).toFixed(1) + ' MB' : '';
+                    return [d.version || '', sz, d.date ? d.date + ' 更新' : ''].filter(Boolean).join(' · ');
+                }
+            },
+            mounted() {
+                this._onPwa = (e) => { e.preventDefault(); window._dgPwaPrompt = e; this.canPwa = true; };
+                window.addEventListener('beforeinstallprompt', this._onPwa);
+                this.fetchLatest();
+                this.makeQr();
+            },
+            beforeUnmount() {
+                if (this._onPwa) window.removeEventListener('beforeinstallprompt', this._onPwa);
+            },
+            methods: {
+                async fetchLatest() {
+                    if (this.latest) return;
+                    try {
+                        const r = await fetch('/api/app/latest');
+                        if (!r.ok) return;
+                        const d = await r.json();
+                        if (d && d.enabled) {
+                            this.latest = Object.freeze(d);
+                            window._dgAppLatest = { ts: Date.now(), data: this.latest };
+                        }
+                    } catch (e) { }
+                },
+                async makeQr() {
+                    try {
+                        const qr = this.$root && this.$root._loadQrLib ? await this.$root._loadQrLib() : window.qrcode;
+                        if (typeof qr !== 'function') return;
+                        const q = qr(0, 'M');
+                        q.addData(location.origin + '/app');
+                        q.make();
+                        this.qrUrl = q.createDataURL(6, 0);
+                    } catch (e) { }
+                },
+                async installPwa() {
+                    const ev = window._dgPwaPrompt;
+                    if (!ev) return;
+                    try { await ev.prompt(); } catch (e) { }
+                    window._dgPwaPrompt = null;
+                    this.canPwa = false;
+                }
             }
         };
         // ⭐ 海报上的评分:有豆瓣分用豆瓣分(服务器从资源站攒的,POST /api/scores),没有用 TMDB 的
@@ -15108,6 +15717,308 @@
             return true;
         };
         // </dg-dm-resync-core>
+        // 📱 iPhone 全屏策略（按 PWA 独立模式 vs 普通浏览器分流；iPadOS 有容器全屏不受影响）：
+        //    iPhone 所有浏览器（Safari/Chrome/Edge）都禁用了容器 div.requestFullscreen：
+        //      ① 添加到主屏幕的 PWA（standalone 无地址栏）：右下角全屏钮默认走网页全屏 + 竖屏 90° 旋转横屏（真无顶栏 + 完整弹幕），
+        //         齿轮保留「系统原生全屏」兜底；
+        //      ② 普通 Safari / Chrome 标签页（网页藏不住顶部地址栏）：右下角全屏钮保持走苹果系统原生全屏（彻底隐藏顶栏），
+        //         齿轮提供「弹幕横屏全屏」（进网页全屏 + 90° 旋转保弹幕；处于该模式时再点右下角全屏钮直接退出，不跳原生）；
+        //      ③ 旋转态坐标适配（弹幕碰撞 rect、进度条 clientY 拖动、亮度/双击手势、seek-preview）两种入口共用。
+        // <dg-ios-fs-core>
+        const dgIosNoElFs = (ua, docEl) => {
+            const s = String(ua || '');
+            const canElFs = !!(docEl && (docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.mozRequestFullScreen || docEl.msRequestFullscreen));
+            if (canElFs) return false;
+            return /iPhone|iPod|iPad/i.test(s);
+        };
+        const dgIosIsStandalone = (win) => {
+            try {
+                if (win && win.navigator && win.navigator.standalone === true) return true;
+                if (win && typeof win.matchMedia === 'function') {
+                    if (win.matchMedia('(display-mode: standalone)').matches) return true;
+                    if (win.matchMedia('(display-mode: fullscreen)').matches) return true;
+                }
+            } catch (e) { }
+            return false;
+        };
+        const dgIosNeedsWebFs = (ua, docEl, win) => dgIosNoElFs(ua, docEl) && dgIosIsStandalone(win);
+        const dgIosIsPortrait = (win) => {
+            try {
+                if (win && typeof win.matchMedia === 'function') {
+                    const m = win.matchMedia('(orientation: portrait)');
+                    if (m && typeof m.matches === 'boolean') return m.matches;
+                }
+            } catch (e) { }
+            return !!(win && win.innerHeight > win.innerWidth);
+        };
+        const dgTouchLocal = (rect, clientX, clientY, rotated) => {
+            if (!rect) return { x: 0, y: 0, w: 1, h: 1 };
+            if (rotated) {
+                return { x: clientY - rect.top, y: rect.right - clientX, w: rect.height || 1, h: rect.width || 1 };
+            }
+            return { x: clientX - rect.left, y: clientY - rect.top, w: rect.width || 1, h: rect.height || 1 };
+        };
+        const dgBarRatio = (rect, clientX, clientY, rotated) => {
+            if (!rect) return 0;
+            const len = rotated ? rect.height : rect.width;
+            if (!(len > 0)) return 0;
+            const pos = rotated ? (clientY - rect.top) : (clientX - rect.left);
+            return Math.min(1, Math.max(0, pos / len));
+        };
+        const dgPatchDanmakuRot = (player, container) => {
+            const dm = player && player.danmaku;
+            if (!dm || dm._dgRotPatched || typeof dm.draw !== 'function' || !container) return false;
+            const origDraw = dm.draw;
+            const swapRect = (el) => {
+                const orig = el.getBoundingClientRect;
+                if (typeof orig !== 'function') return null;
+                el.getBoundingClientRect = function () {
+                    const r = orig.call(this);
+                    return { left: r.top, right: r.bottom, top: r.left, bottom: r.right, width: r.height, height: r.width };
+                };
+                return () => { el.getBoundingClientRect = orig; };
+            };
+            dm.draw = function () {
+                if (!container.classList || !container.classList.contains('dg-ios-rot')) return origDraw.apply(this, arguments);
+                const restores = [];
+                try {
+                    const box = this.container;
+                    if (box) { const u = swapRect(box); if (u) restores.push(u); }
+                    const tun = this.danTunnel && this.danTunnel.right;
+                    if (tun) {
+                        const seen = new Set();
+                        for (const k of Object.keys(tun)) {
+                            const arr = tun[k];
+                            if (!Array.isArray(arr)) continue;
+                            for (const it of arr) {
+                                if (!it || seen.has(it)) continue;
+                                seen.add(it);
+                                const u = swapRect(it);
+                                if (u) restores.push(u);
+                            }
+                        }
+                    }
+                    return origDraw.apply(this, arguments);
+                } finally {
+                    for (let i = restores.length - 1; i >= 0; i--) { try { restores[i](); } catch (e) { } }
+                }
+            };
+            dm._dgRotPatched = true;
+            return true;
+        };
+        const dgBindRotBar = (player, container, doc) => {
+            const tpl = player && player.template;
+            const wrap = tpl && tpl.playedBarWrap;
+            if (!wrap || !container || !doc || wrap._dgRotBar) return false;
+            wrap._dgRotBar = true;
+            const fmt = (sec) => {
+                if (typeof dgClockFmt === 'function') return dgClockFmt(sec);
+                const s = Math.max(0, Math.floor(sec || 0));
+                const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+                return (h > 0 ? [h, m, x] : [m, x]).map(n => (n < 10 ? '0' + n : '' + n)).join(':');
+            };
+            const listTotal = () => {
+                try { return (typeof dgHlsListTotal === 'function' && player.plugins && player.plugins.hls) ? dgHlsListTotal(player.plugins.hls) : 0; } catch (e) { return 0; }
+            };
+            const toPlayTime = (ratio) => {
+                const v = player.video, dur = v && Number.isFinite(v.duration) ? v.duration : 0;
+                const L = listTotal();
+                if (L > 0 && typeof dgHlsToPlay === 'function') return dgHlsToPlay(player.plugins.hls, ratio * L);
+                return dur > 0 ? ratio * dur : 0;
+            };
+            const dispDur = () => {
+                const L = listTotal();
+                if (L > 0) return L;
+                const v = player.video;
+                return (v && Number.isFinite(v.duration) && v.duration > 0) ? v.duration : 0;
+            };
+            const pt = (ev) => (ev && ev.touches && ev.touches[0]) || (ev && ev.changedTouches && ev.changedTouches[0]) || ev;
+            let dragging = false, lastRatio = 0;
+            const paintAt = (ev) => {
+                const p = pt(ev);
+                if (!p || p.clientY == null) return false;
+                const ratio = dgBarRatio(wrap.getBoundingClientRect(), p.clientX, p.clientY, true);
+                lastRatio = ratio;
+                try { if (player.bar) player.bar.set('played', ratio, 'width'); } catch (e) { }
+                const d = dispDur();
+                if (d > 0) {
+                    const txt = fmt(ratio * d);
+                    if (tpl.ptime) tpl.ptime.innerHTML = txt;
+                    if (tpl.playedBarTime) {
+                        const w = wrap.offsetWidth || wrap.getBoundingClientRect().height || 0;
+                        const px = ratio * w;
+                        tpl.playedBarTime.innerText = txt;
+                        tpl.playedBarTime.style.left = (px - (ratio * d >= 3600 ? 25 : 20)) + 'px';
+                        tpl.playedBarTime.classList.remove('hidden');
+                    }
+                }
+                return true;
+            };
+            const onMove = (ev) => {
+                if (!dragging) return;
+                if (ev.cancelable) ev.preventDefault();
+                ev.stopImmediatePropagation();
+                paintAt(ev);
+            };
+            const finish = (ev, doSeek) => {
+                if (!dragging) return;
+                dragging = false;
+                doc.removeEventListener('touchmove', onMove, true);
+                doc.removeEventListener('touchend', onEnd, true);
+                doc.removeEventListener('touchcancel', onCancel, true);
+                if (ev && ev.cancelable) ev.preventDefault();
+                if (ev && ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+                if (doSeek) {
+                    paintAt(ev);
+                    const t = toPlayTime(lastRatio);
+                    try { if (Number.isFinite(t)) player.seek(t); } catch (e) { }
+                }
+                if (tpl.playedBarTime) tpl.playedBarTime.classList.add('hidden');
+            };
+            const onEnd = (ev) => finish(ev, true);
+            const onCancel = (ev) => finish(ev, false);
+            wrap.addEventListener('touchstart', (ev) => {
+                if (!container.classList || !container.classList.contains('dg-ios-rot')) return;
+                if (ev.touches && ev.touches.length > 1) return;
+                dragging = true;
+                if (ev.cancelable) ev.preventDefault();
+                ev.stopImmediatePropagation();
+                paintAt(ev);
+                doc.addEventListener('touchmove', onMove, { capture: true, passive: false });
+                doc.addEventListener('touchend', onEnd, { capture: true, passive: false });
+                doc.addEventListener('touchcancel', onCancel, { capture: true, passive: false });
+            }, { capture: true, passive: false });
+            try { player.on('destroy', () => finish(null, false)); } catch (e) { }
+            return true;
+        };
+        const dgIosFs = {
+            noElFs: dgIosNoElFs,
+            isStandalone: dgIosIsStandalone,
+            needs: dgIosNeedsWebFs,
+            isPortrait: dgIosIsPortrait,
+            touchLocal: dgTouchLocal,
+            barRatio: dgBarRatio,
+            install(player, container, win, doc) {
+                if (!player || !container) return false;
+                win = win || (typeof window !== 'undefined' ? window : null);
+                doc = doc || (typeof document !== 'undefined' ? document : null);
+                dgPatchDanmakuRot(player, container);
+                if (doc) dgBindRotBar(player, container, doc);
+                const nav = win && win.navigator;
+                if (!dgIosNoElFs(nav && nav.userAgent, doc && doc.documentElement)) return false;
+                const preferWeb = dgIosIsStandalone(win);
+                const fs = player.fullScreen;
+                if (!fs || fs._dgIosPatched) return false;
+                const origReq = fs.request.bind(fs);
+                const origCancel = fs.cancel.bind(fs);
+                const origIsFs = fs.isFullScreen.bind(fs);
+                let inOrig = false, rotTimer = 0;
+                const syncRot = (forceResize) => {
+                    const webOn = !!(container.classList && container.classList.contains('dplayer-fulled'));
+                    const rot = webOn && dgIosIsPortrait(win);
+                    const had = !!(container.classList && container.classList.contains('dg-ios-rot'));
+                    if (container.classList) container.classList.toggle('dg-ios-rot', rot);
+                    if (forceResize || had !== rot) { try { if (player.resize) player.resize(); } catch (e) { } }
+                };
+                const schedSync = () => {
+                    syncRot(false);
+                    if (rotTimer) clearTimeout(rotTimer);
+                    rotTimer = setTimeout(() => { rotTimer = 0; syncRot(true); }, 140);
+                };
+                const enterWeb = () => {
+                    if (!origIsFs('web')) {
+                        inOrig = true;
+                        try { origReq('web'); } finally { inOrig = false; }
+                    }
+                    schedSync();
+                };
+                const exitWeb = () => {
+                    if (origIsFs('web')) {
+                        inOrig = true;
+                        try { origCancel('web'); } finally { inOrig = false; }
+                    }
+                    if (container.classList) container.classList.remove('dg-ios-rot');
+                    try { if (player.resize) player.resize(); } catch (e) { }
+                };
+                const exitNative = () => {
+                    try {
+                        if (player.video && player.video.webkitDisplayingFullscreen && player.video.webkitExitFullscreen) {
+                            player.video.webkitExitFullscreen();
+                        }
+                    } catch (e) { }
+                };
+                fs.requestNative = () => {
+                    exitWeb();
+                    try {
+                        const v = player.video;
+                        if (v && v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+                        else if (v && v.webkitEnterFullScreen) v.webkitEnterFullScreen();
+                    } catch (e) { }
+                };
+                if (preferWeb) {
+                    // PWA（无顶栏）：默认全屏走网页全屏 + 自动 90° 旋转（保弹幕）
+                    fs.isFullScreen = (type) => {
+                        const t = type === undefined ? 'browser' : type;
+                        if (inOrig) return origIsFs(t);
+                        return t === 'browser' ? (origIsFs('web') || origIsFs('browser')) : origIsFs(t);
+                    };
+                    fs.request = () => enterWeb();
+                    fs.cancel = () => { exitWeb(); exitNative(); };
+                    fs.toggle = () => { if (origIsFs('web')) fs.cancel('web'); else fs.request('web'); };
+                } else {
+                    // 普通 Safari / Chrome 标签页：默认全屏走苹果系统原生全屏（藏顶栏）；
+                    // 齿轮里点「弹幕横屏全屏」进 web 全屏 + 自动 90° 旋转，此时再点右下角全屏钮直接退出 web 全屏
+                    fs.request = (type) => {
+                        const t = type === undefined ? 'browser' : type;
+                        if (t === 'web') { enterWeb(); return; }
+                        exitWeb();
+                        inOrig = true;
+                        try { origReq('browser'); } finally { inOrig = false; }
+                    };
+                    fs.cancel = (type) => {
+                        const t = type === undefined ? 'browser' : type;
+                        if (t === 'web') { exitWeb(); return; }
+                        exitNative();
+                        inOrig = true;
+                        try { origCancel('browser'); } finally { inOrig = false; }
+                    };
+                    fs.toggle = (type) => {
+                        const t = type === undefined ? 'browser' : type;
+                        if (t === 'web') {
+                            if (origIsFs('web')) exitWeb(); else enterWeb();
+                            return;
+                        }
+                        if (origIsFs('web')) { exitWeb(); return; }
+                        if (origIsFs('browser') || (player.video && player.video.webkitDisplayingFullscreen)) fs.cancel('browser');
+                        else fs.request('browser');
+                    };
+                }
+                fs._dgIosPatched = true;
+                fs._dgIosMode = preferWeb ? 'pwa-web' : 'browser-native';
+                try {
+                    player.on('webfullscreen', schedSync);
+                    player.on('webfullscreen_cancel', () => {
+                        if (rotTimer) { clearTimeout(rotTimer); rotTimer = 0; }
+                        if (container.classList) container.classList.remove('dg-ios-rot');
+                        try { if (player.resize) player.resize(); } catch (e) { }
+                    });
+                } catch (e) { }
+                if (win && typeof win.addEventListener === 'function') {
+                    win.addEventListener('resize', schedSync);
+                    win.addEventListener('orientationchange', schedSync);
+                    try {
+                        player.on('destroy', () => {
+                            if (rotTimer) { clearTimeout(rotTimer); rotTimer = 0; }
+                            win.removeEventListener('resize', schedSync);
+                            win.removeEventListener('orientationchange', schedSync);
+                            if (container.classList) container.classList.remove('dg-ios-rot');
+                        });
+                    } catch (e) { }
+                }
+                return true;
+            }
+        };
+        // </dg-ios-fs-core>
         // ⏱️ hls.js 的播放时间会比清单时间越跑越快(2026-12-01 实测):hls.js 1.1.5 碰到 DISCONTINUITY,把新的一段接在上一片【实际】结束处
         //    (updateFromToPTS:cc 不同 → start = 上一片 start + duration,duration = 音视频最晚结束 − 最早开始)。纯净 / 最大 / 闪电 / 鸭鸭
         //    (场景切块,每分钟 3~4 个假断点)、西瓜 / 如意(每 5~7 片一个)每个断点后音频都比画面早 47~78ms,于是 currentTime 一路变快:
@@ -16430,6 +17341,37 @@
                 }
                 return { end: en, why: '' };
             };
+            // 公共段头部:2s 窗只要包着片头起音台阶就会提前 2~2.5s 高相关(美剧冷开场笑声/对白后接响亮片头曲,如生活大爆炸第 5/6 集早 2.5s),
+            //   把冷开场最后两秒一起跳掉,还会把这 2s 杂音存进包络头部导致后面每集都早 2s。
+            //   按主体响度比从头部往后逐 0.5s 裁掉响度不贴合的越界(最多 2.5s),遇解码洞或单边静音就停(保护弱起淡入与单边黑场),末块内按帧退回到首个贴合帧。
+            const headCut = (c, lag, st, en) => {
+                if (st < 0 || st - lag < 0 || en > c.eA.length || en - lag > c.eB.length || en - st < 120) return { start: st, why: '' };
+                const g0 = Math.min(en - 40, st + 30), gW = Math.min(120, en - 10 - g0);
+                if (gW < 30) return { start: st, why: '' };
+                const g = lvGain(c.eA, g0, c.eB, g0 - lag, gW);
+                if (!g) return { start: st, why: '' };
+                const maxS = Math.min(st + 25, en - 100);
+                let cur = st;
+                for (let i = st; i + 5 <= maxS; i += 5) {
+                    let hole = false, silA = 0, silB = 0;
+                    for (let k = 0; k < 5; k++) {
+                        if (!c.covA[i + k] || !c.covB[i + k - lag]) hole = true;
+                        if (c.eA[i + k] < SIL) silA++;
+                        if (c.eB[i + k - lag] < SIL) silB++;
+                    }
+                    if (hole || (silA >= 4) !== (silB >= 4)) break;
+                    if (lvFrac(c.eA, i, c.eB, i - lag, 5, g) >= LV_GOOD) break;
+                    cur = i + 5;
+                }
+                if (cur > st) {
+                    let fine = cur;
+                    for (let i = cur - 1; i >= cur - 5 && i >= st; i--) {
+                        if (lvSame(c.eA[i] / g, c.eB[i - lag])) fine = i; else break;
+                    }
+                    return { start: fine, why: 'head' };
+                }
+                return { start: st, why: '' };
+            };
             // 慢淡出:一路走低、3s 内落进真静音(长相思第12集 0.003→0.0009 持续约 2s);回升就不是淡出,多半是正片开头的弱音,不跨
             const fadeLen = (e, cov, i0) => {
                 if (!(e[i0] < FADE_TOP)) return 0;
@@ -16685,7 +17627,7 @@
                 }
                 return n;
             };
-            return { EHZ, SIL, HIT_CONF, MARK_V, BUMP_V, BUMP_HEAD, BUMP_MIN, ENV_DV, MAX_OP, MISS_TTL, LEARN_BLOCK, OUTRO_AUTO, OUTRO_CD, VAR_WORDS, pearson, coverage, levelWalk, locate, bumpLocate, bumpLearn, tailCut, silenceExt, introNeed, learnMissCount, parseEpName, epInfos, epInfoOf, pickPair, opAuto, bumpAuto, bumpShow, outroAuto, curOf, newPid, epScheme, pairWitness };
+            return { EHZ, SIL, HIT_CONF, MARK_V, BUMP_V, BUMP_HEAD, BUMP_MIN, ENV_DV, MAX_OP, MISS_TTL, LEARN_BLOCK, OUTRO_AUTO, OUTRO_CD, VAR_WORDS, pearson, coverage, hasBothSil, levelWalk, locate, bumpLocate, bumpLearn, headCut, tailCut, silenceExt, introNeed, learnMissCount, parseEpName, epInfos, epInfoOf, pickPair, opAuto, bumpAuto, bumpShow, outroAuto, curOf, newPid, epScheme, pairWitness };
         })();
         // </dg-intro-core>
 
@@ -21085,6 +22027,7 @@
                     //    形状见 <dg-pl-core>。plSheet = 「加到片单」弹窗;plPage = 片单页(自己的 / 分享链接 ?list= 进来的别人的)
                     plEnabled: false,
                     appDl: null,          // 📱 /api/config 的 app_download({ page, version, size, minAndroid }),有才显示右下角 APP 按钮
+                    appPageOpen: false,   // 📱 站内内置「App 下载」页开关(0ms 秒开/秒退,不跳转离开首页)
                     plLists: [],
                     plLimits: { lists: 50, items: 500, total: 3000 },
                     plBusy: false,
@@ -21163,6 +22106,7 @@
                     //   打开反馈那一刻抓的播放信息快照(_fbSnapshot;不能以 _ 开头,模板要读)、没登录能不能交(/api/config feedback_anon)
                     reqKind: '',
                     fbCat: '',
+                    fbStallConfirm: false,
                     fbCtx: null,
                     feedbackAnon: false,
                     feedbackOn: false,   // 📣 站长后台开了反馈中心(/api/config feedback_enabled);关 = 只有原来的求片,不显示各处「反馈」入口
@@ -21430,6 +22374,14 @@
                         self.closePlSheet();
                         return;
                     }
+                    // 🐢 卡顿反馈提交前确认框开着:Esc / 返回键只关确认框,不关外层反馈弹窗
+                    if (self.showRequestModal && self.fbStallConfirm && (e.key === 'Escape' || e.key === 'Esc' || e.key === 'GoBack' || e.key === 'BrowserBack'
+                        || (self.isTVMode && e.key === 'Backspace'))) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        self.fbStallConfirm = false;
+                        return;
+                    }
                     if (!self.isTVMode && (e.key === 'Escape' || e.key === 'Esc') && self.shortsLibOpen && !self.shortsOpen && !self.showDetail && !self.showSettingsModal) {
                         self.closeShortsLib();
                         return;
@@ -21460,6 +22412,13 @@
                             popup.remove();
                             const epBtn = document.getElementById('tv-select-episode');
                             if (epBtn) epBtn.focus();
+                            return false;
+                        }
+
+                        // 📱 在站内「App 下载」页：返回首页
+                        if (self.appPageOpen) {
+                            e.preventDefault();
+                            self.closeAppPage();
                             return false;
                         }
 
@@ -21629,7 +22588,7 @@
                 // 🗂️ 安卓 App 的返回键(MainActivity.onBackPressed 注入的 JS,装好的 App 改不了)只认 showDetail / searched 两种状态:
                 //    分类浏览页 / 分类大全 / 短剧竖屏刷开着时对它说 searched = true → 它调 goHome() 退一层;否则在这几页按返回直接退出 App
                 window.vueApp = new Proxy(this, {
-                    get: (t, k) => (k === 'searched' ? !!(t.searched || (t.browse && t.browse.open) || t.catDirOpen || (t.plPage && t.plPage.open) || t.shortsOpen || t.shortsLibOpen || (t.hotSq && t.hotSq.open)) : Reflect.get(t, k)),
+                    get: (t, k) => (k === 'searched' ? !!(t.searched || (t.browse && t.browse.open) || t.catDirOpen || (t.plPage && t.plPage.open) || t.shortsOpen || t.shortsLibOpen || (t.hotSq && t.hotSq.open) || t.appPageOpen) : Reflect.get(t, k)),
                 });
 
                 // 定义 startApp 函数供密码验证成功后调用
@@ -22276,6 +23235,97 @@
                         });
                     } catch (e) { }
                 },
+                // 🧩 将 /api/config 配置应用到实例(启动缓存命中与后台刷新共用,幂等不重复触发一次性副作用)
+                _applyConfig(config, isRefresh) {
+                    if (!config || typeof config !== 'object') return;
+                    const prevHomeDb = HOME_DB;
+                    TMDB_API_KEY = config.tmdb_api_key;
+                    this.noTmdb = !TMDB_API_KEY;
+                    HOME_DB = config.home_source === 'douban';
+                    if (HOME_DB) for (const k of HOME_ROW_KEYS) if (this.rowConfigs[k]) this.rowConfigs[k].sortMode = '';   // 豆瓣的榜单只有一种排法:不显示「最新 / 热门」切换
+
+                    // 保存 CORS 代理 URL（用于资源站 API 中转）。支持多代理:cors_proxy_urls 数组做冗余,
+                    //   corsProxyUrl 取第一个作【当前主代理】(所有既有 `${corsProxyUrl}/?url=` 照常);
+                    //   过滤代理故障时 handleError 会把 corsProxyUrl 轮换到列表里健康的备用 worker。
+                    const _proxyList = (Array.isArray(config.cors_proxy_urls) && config.cors_proxy_urls.length)
+                        ? config.cors_proxy_urls.map(u => String(u || '').trim().replace(/\/+$/, '')).filter(u => /^https?:\/\//i.test(u))
+                        : (config.cors_proxy_url ? [String(config.cors_proxy_url).trim().replace(/\/+$/, '')] : []);
+                    this.corsProxyUrls = _proxyList;
+                    DgImgVia.setProxy(_proxyList[0] || '');   // 🖼️ 资源站封面拉不到时经它再拉(见 DgImgVia)
+                    if (_proxyList.length) {
+                        this.corsProxyUrl = _proxyList[0];
+                        if (!isRefresh) console.log('[Config] CORS 代理已配置:', _proxyList[0] + (_proxyList.length > 1 ? ' (+' + (_proxyList.length - 1) + ' 备用)' : ''));
+                    } else {
+                        this.corsProxyUrl = '';
+                    }
+
+                    // 🗨️ 弹幕开关（服务端配置了 DANMU_API_URL 才开启）
+                    // 💬 评论 + 用户弹幕(服务器有 sqlite 才开):没配平台弹幕(DANMU_API_URL)也给播放器挂弹幕 —— 用户自己发的照样有
+                    this.commentsEnabled = !!config.comments_enabled;
+                    this.danmakuEnabled = !!config.danmaku_enabled || this.commentsEnabled;
+                    if (!isRefresh && this.danmakuEnabled) console.log('[Config] 弹幕已开启');
+                    // ✂️ 服务器能托管剪后的清单(Safari 原生 HLS 播放前剪插播要它;Vercel 无状态 → false,原生通道退回播放中静默跳过)
+                    this._cfgHlsCut = config.hls_cut === true;
+                    //    试看(没登录)时不交:那个接口要令牌
+                    this.hlsCutEnabled = this._cfgHlsCut && !this.trial.on;
+                    // 📮 求片开关（服务端配置了 ADMIN_TOKEN 才开启；否则整个功能隐藏）
+                    this.requestsEnabled = !!config.requests_enabled;
+                    this.feedbackOn = !!config.feedback_enabled;
+                    this.feedbackAnon = !!config.feedback_anon;   // 📣 没登录也能交反馈(整站登录墙开着时服务器给 false)
+                    this.feedbackMail = !!config.feedback_mail;   // ✉️ 有回复时能发邮件 → 表单里出选填的邮箱
+                    // ⏱️ 实测观看时长 + 分享统计(服务器 sqlite 且没设 STATS_DISABLE 才开;离线用缓存配置时照常累计,联网补发)
+                    this.watchStatsEnabled = !!config.watch_stats;
+                    if (this.watchStatsEnabled && !this._watchStatsBooted) {
+                        this._watchStatsBooted = true;
+                        try { if (window.watchMeter) window.watchMeter.enable(); } catch (e) { }
+                        this._shareOpenReport();
+                    }
+                    // ⭐ 收藏 / 🔔 推送(都要服务器 sqlite;没有就整个入口隐藏)
+                    this.favoritesEnabled = !!config.favorites_enabled;
+                    this.voiceAsr = !!config.voice_asr;   // 🎙️ 语音搜索走服务器转文字
+                    this.aiFindOn = !!config.ai_find;     // ✨ AI 找片
+                    this.pushEnabled = !!config.push_enabled;
+                    this.plEnabled = !!config.playlists_enabled;   // 📚 片单存服务器 / 能分享(没有 = 只存本机)
+                    // 🔥 热门片单:板块开着才拉(本站自己的接口,不排 TMDB 的队);没开 → 占位立刻收起
+                    this.hotPl.on = !!config.hot_playlists;
+                    this.hotPl.submit = !!config.hot_pl_submit;
+                    if (this.hotPl.on && !this._hotPlBooted) { this._hotPlBooted = true; setTimeout(() => this.loadHotPlaylists(), 600); }
+                    else if (!this.hotPl.on) this._homeDone('hotlists', null);
+                    this.appDl = config.app_download || null;      // 📱 右下角 APP 按钮(站点开了 /app 下载页才有)
+                    // 📺 直播开关（默认开；服务端 LIVE_TV_DISABLED=1 则关，前端隐藏直播区）
+                    this.liveEnabled = !!config.live_enabled;
+                    // 🧱 站长没开直播 / 没开观看统计(大家都在看靠它):占位立刻收起
+                    if (!this.liveEnabled) this._homeDone('live', null);
+                    if (!this.watchStatsEnabled) this._homeDone('popular', null);
+                    // 🚫 封禁锁屏（站长在后台封了这个用户）
+                    this.userBanned = !!config.banned;
+
+                    // Vercel 兼容性检测
+                    if (config.enable_local_image_cache === false) {
+                        if (!isRefresh) console.log('[Config] Vercel 环境检测：禁用本地图片缓存，使用官方源');
+                        // 回退到官方 CDN(沿用按屏幕选定的尺寸)
+                        this.TMDB_IMG_URL = "https://image.tmdb.org/t/p/" + TMDB_POSTER_SIZE;
+                        this.TMDB_BACKDROP_URL = "https://image.tmdb.org/t/p/original";
+                    }
+
+                    // 后台刷新若发现首页片源(tmdb ↔ douban)切了,清掉轮播缓存并重新拉首页
+                    if (isRefresh && prevHomeDb !== HOME_DB && !this.trial.on) {
+                        try { sessionStorage.removeItem('donggua_hero_cache'); } catch (_) { }
+                        this.heroList = [];
+                        this.fetchHero();
+                        this.fetchAllLists();
+                    }
+                },
+                async _refreshConfig() {
+                    const _tq = globalThis.dgTokQ ? globalThis.dgTokQ('?') : '';
+                    const _logged = !!_tq;
+                    const res = await fetchT('/api/config' + _tq, null, 8000);
+                    const config = await res.json();
+                    try { localStorage.setItem('donggua_config_cache', JSON.stringify({ ts: Date.now(), logged: _logged, config })); } catch (e) { }
+                    this._applyConfig(config, true);
+                    if (config.tmdb_proxy_url) this.setupTmdbProxy(config.tmdb_proxy_url).catch(() => { });
+                    return config;
+                },
                 // opts.trial:分享链接试看(没登录)只初始化播放要用的(配置 / 站点 / 深链);首页内容、观看历史(连带云同步、收藏、推送)
                 //   登录后由 _trialFinish → _trialRunDeferred 补上
                 async initApp(opts) {
@@ -22290,106 +23340,52 @@
                         if (el) el.textContent = text;
                     };
 
-                    // 1. 获取后端配置
+                    // 1. 获取后端配置(⚡ 优先用 24h 内同登录态的本地缓存秒进,后台静默拉最新配置;首次访问或登录态刚变则同步等接口)
                     updateStatus('正在连接服务器...');
                     try {
-                        // ⏱️ 8s 超时 + 本地缓存兜底:弱网挂起/断网时用上次成功的配置(corsProxyUrl 等)照常进应用,
-                        //    不再卡死在"正在连接服务器"。SW 对 /api/config 也有缓存,这里是客户端最后一道兜底。
-                        let config;
-                        try {
-                            const res = await fetchT('/api/config' + (globalThis.dgTokQ ? globalThis.dgTokQ('?') : ''), null, 8000);   // 带上登录令牌:去广告代理地址服务器只发给登录的人
-                            config = await res.json();
-                            try { localStorage.setItem('donggua_config_cache', JSON.stringify({ ts: Date.now(), config })); } catch (e) { }
-                        } catch (e) {
-                            // 兜底配置带 7 天 TTL:太陈旧的 cors_proxy_url/开关不如没有(代理早换了会钉死整个会话)
-                            const cached = JSON.parse(localStorage.getItem('donggua_config_cache') || 'null');
-                            if (!cached || !cached.config || (Date.now() - (cached.ts || 0)) > 7 * 24 * 3600 * 1000) throw e;
-                            config = cached.config;
-                            console.warn('[Config] 服务器不可达,使用本地缓存配置(离线/弱网模式)');
+                        const _tq = globalThis.dgTokQ ? globalThis.dgTokQ('?') : '';
+                        const _logged = !!_tq;
+                        let _fastCfg = null;
+                        if (!trial) {
+                            try {
+                                const c = JSON.parse(localStorage.getItem('donggua_config_cache') || 'null');
+                                if (c && c.config && typeof c.logged === 'boolean' && c.logged === _logged && !c.config.banned && (Date.now() - (c.ts || 0)) < 24 * 3600 * 1000) {
+                                    _fastCfg = c.config;
+                                }
+                            } catch (_) { }
                         }
-                        TMDB_API_KEY = config.tmdb_api_key;
-                        this.noTmdb = !TMDB_API_KEY;
-                        HOME_DB = config.home_source === 'douban';
-                        if (HOME_DB) for (const k of HOME_ROW_KEYS) if (this.rowConfigs[k]) this.rowConfigs[k].sortMode = '';   // 豆瓣的榜单只有一种排法:不显示「最新 / 热门」切换
-
-                        // 保存 CORS 代理 URL（用于资源站 API 中转）。支持多代理:cors_proxy_urls 数组做冗余,
-                        //   corsProxyUrl 取第一个作【当前主代理】(所有既有 `${corsProxyUrl}/?url=` 照常);
-                        //   过滤代理故障时 handleError 会把 corsProxyUrl 轮换到列表里健康的备用 worker。
-                        const _proxyList = (Array.isArray(config.cors_proxy_urls) && config.cors_proxy_urls.length)
-                            ? config.cors_proxy_urls.map(u => String(u || '').trim().replace(/\/+$/, '')).filter(u => /^https?:\/\//i.test(u))
-                            : (config.cors_proxy_url ? [String(config.cors_proxy_url).trim().replace(/\/+$/, '')] : []);
-                        this.corsProxyUrls = _proxyList;
-                        DgImgVia.setProxy(_proxyList[0] || '');   // 🖼️ 资源站封面拉不到时经它再拉(见 DgImgVia)
-                        if (_proxyList.length) {
-                            this.corsProxyUrl = _proxyList[0];
-                            console.log('[Config] CORS 代理已配置:', _proxyList[0] + (_proxyList.length > 1 ? ' (+' + (_proxyList.length - 1) + ' 备用)' : ''));
-                        }
-
-                        // 🗨️ 弹幕开关（服务端配置了 DANMU_API_URL 才开启）
-                        // 💬 评论 + 用户弹幕(服务器有 sqlite 才开):没配平台弹幕(DANMU_API_URL)也给播放器挂弹幕 —— 用户自己发的照样有
-                        this.commentsEnabled = !!config.comments_enabled;
-                        this.danmakuEnabled = !!config.danmaku_enabled || this.commentsEnabled;
-                        if (this.danmakuEnabled) console.log('[Config] 弹幕已开启');
-                        // ✂️ 服务器能托管剪后的清单(Safari 原生 HLS 播放前剪插播要它;Vercel 无状态 → false,原生通道退回播放中静默跳过)
-                        this._cfgHlsCut = config.hls_cut === true;
-                        //    试看(没登录)时不交:那个接口要令牌
-                        this.hlsCutEnabled = this._cfgHlsCut && !this.trial.on;
-                        // 📮 求片开关（服务端配置了 ADMIN_TOKEN 才开启；否则整个功能隐藏）
-                        this.requestsEnabled = !!config.requests_enabled;
-                        this.feedbackOn = !!config.feedback_enabled;
-                        this.feedbackAnon = !!config.feedback_anon;   // 📣 没登录也能交反馈(整站登录墙开着时服务器给 false)
-                        this.feedbackMail = !!config.feedback_mail;   // ✉️ 有回复时能发邮件 → 表单里出选填的邮箱
-                        // ⏱️ 实测观看时长 + 分享统计(服务器 sqlite 且没设 STATS_DISABLE 才开;离线用缓存配置时照常累计,联网补发)
-                        this.watchStatsEnabled = !!config.watch_stats;
-                        if (this.watchStatsEnabled) {
-                            try { if (window.watchMeter) window.watchMeter.enable(); } catch (e) { }
-                            this._shareOpenReport();
-                        }
-                        // ⭐ 收藏 / 🔔 推送(都要服务器 sqlite;没有就整个入口隐藏)
-                        this.favoritesEnabled = !!config.favorites_enabled;
-                        this.voiceAsr = !!config.voice_asr;   // 🎙️ 语音搜索走服务器转文字
-                        this.aiFindOn = !!config.ai_find;     // ✨ AI 找片
-                        this.pushEnabled = !!config.push_enabled;
-                        this.plEnabled = !!config.playlists_enabled;   // 📚 片单存服务器 / 能分享(没有 = 只存本机)
-                        // 🔥 热门片单:板块开着才拉(本站自己的接口,不排 TMDB 的队);没开 → 占位立刻收起
-                        this.hotPl.on = !!config.hot_playlists;
-                        this.hotPl.submit = !!config.hot_pl_submit;
-                        if (this.hotPl.on) setTimeout(() => this.loadHotPlaylists(), 600);
-                        else this._homeDone('hotlists', null);
-                        this.appDl = config.app_download || null;      // 📱 右下角 APP 按钮(站点开了 /app 下载页才有)
-                        // 📺 直播开关（默认开；服务端 LIVE_TV_DISABLED=1 则关，前端隐藏直播区）
-                        this.liveEnabled = !!config.live_enabled;
-                        // 🧱 站长没开直播 / 没开观看统计(大家都在看靠它):占位立刻收起(这时 loader 还盖着)
-                        if (!this.liveEnabled) this._homeDone('live', null);
-                        if (!this.watchStatsEnabled) this._homeDone('popular', null);
-                        // 🚫 封禁锁屏（站长在后台封了这个用户）
-                        this.userBanned = !!config.banned;
-
-                        // Vercel 兼容性检测
-                        if (config.enable_local_image_cache === false) {
-                            console.log('[Config] Vercel 环境检测：禁用本地图片缓存，使用官方源');
-                            // 回退到官方 CDN(沿用按屏幕选定的尺寸)
-                            this.TMDB_IMG_URL = "https://image.tmdb.org/t/p/" + TMDB_POSTER_SIZE;
-                            this.TMDB_BACKDROP_URL = "https://image.tmdb.org/t/p/original";
-                        }
-
-                        // 如果配置了反代地址，进行 IP 检测并切换(只决定大陆用户的轮播大图等走不走反代;最多等 0.4s,
-                        //   不再串行等 ip.sb → 搜狐 → Cloudflare(最坏 9s)才去拉轮播,见 setupTmdbProxy)
-                        if (config.tmdb_proxy_url) {
-                            await this.setupTmdbProxy(config.tmdb_proxy_url);
+                        let config = _fastCfg;
+                        if (config) {
+                            this._applyConfig(config, false);
+                            if (config.tmdb_proxy_url) this.setupTmdbProxy(config.tmdb_proxy_url).catch(() => { });
+                            this._refreshConfig().catch(e => console.warn('[Config] 后台刷新失败,沿用缓存配置:', e && e.message));
+                        } else {
+                            try {
+                                const res = await fetchT('/api/config' + _tq, null, 8000);   // 带上登录令牌:去广告代理地址服务器只发给登录的人
+                                config = await res.json();
+                                try { localStorage.setItem('donggua_config_cache', JSON.stringify({ ts: Date.now(), logged: _logged, config })); } catch (e) { }
+                            } catch (e) {
+                                // 兜底配置带 7 天 TTL:太陈旧的 cors_proxy_url/开关不如没有(代理早换了会钉死整个会话)
+                                const cached = JSON.parse(localStorage.getItem('donggua_config_cache') || 'null');
+                                if (!cached || !cached.config || (Date.now() - (cached.ts || 0)) > 7 * 24 * 3600 * 1000) throw e;
+                                config = cached.config;
+                                console.warn('[Config] 服务器不可达,使用本地缓存配置(离线/弱网模式)');
+                            }
+                            this._applyConfig(config, false);
+                            // 如果配置了反代地址，进行 IP 检测并切换(只决定大陆用户的轮播大图等走不走反代;最多等 0.4s)
+                            if (config.tmdb_proxy_url) {
+                                await this.setupTmdbProxy(config.tmdb_proxy_url);
+                            }
                         }
                     } catch (e) {
                         console.error('Config Load Error:', e);
                         updateStatus('⚠️ 服务器连接失败');
                     }
 
-                    // 2. 如果获取到了 Key，加载数据(试看时首页被播放页盖着,登录后再加载)
+                    // 2. 如果获取到了 Key，立即并行加载首页内容(⚡ 不再用 await fetchHero() 卡住全屏转圈:轮播已有骨架占位 + sessionStorage 秒显)
                     if ((TMDB_API_KEY || HOME_DB) && !trial) {
-                        updateStatus('正在加载首页内容...');
                         try {
-                            // ⏱️ 最多等 6s:弱网时 Hero 慢到/拉不回来就先放行进应用(它完成后仍会自行填充),
-                            //    loader 不再被首页轮播图挂死
-                            await Promise.race([this.fetchHero(), new Promise(r => setTimeout(r, 6000))]);
+                            this.fetchHero();
                         } catch (e) {
                             console.error('[InitApp] Hero 加载失败:', e);
                         }
@@ -22407,21 +23403,18 @@
                         }
                     }
 
-                    // 3. 移除 Loading 遮罩 (平滑过渡)
+                    // 3. 立即移除 Loading 遮罩(不再额外硬等 300ms)
                     updateStatus('加载完成');
-                    setTimeout(() => {
-                        const loader = document.getElementById('app-loader');
-                        if (loader) loader.classList.add('hidden');
-                    }, 300);
+                    const loader = document.getElementById('app-loader');
+                    if (loader) loader.classList.add('hidden');
 
                     // 4. 加载观看历史(先于 /api/sites——历史/离线列表纯本地,不能被网络请求挂起拖住:
                     //    弱网时"继续观看"行与 offlineList 必须先就位,它们是断网/弱网播缓存的入口)
                     if (!trial) this.loadWatchHistory();
 
-                    // 5. 加载站点信息（用于客户端测速;⏱️ 8s 超时防弱网挂起阻断后续深链处理）
-                    try {
-                        const sitesRes = await fetchT('/api/sites', null, 8000);
-                        const sitesData = await sitesRes.json();
+                    // 5. 加载站点信息（⚡ 有 6h 内缓存先秒填 sitesMap,后台静默更新;无缓存则等待接口,保证深链不缺站点信息）
+                    const applySitesData = (sitesData) => {
+                        if (!sitesData) return;
                         if (sitesData.sites) {
                             sitesData.sites.forEach(site => {
                                 this.sitesMap[site.key] = site;
@@ -22431,9 +23424,22 @@
                         const _prof = (sitesData && sitesData.profiles && typeof sitesData.profiles === 'object') ? sitesData.profiles : {};
                         this.siteProfiles = Object.freeze(_prof);
                         try { localStorage.setItem('donggua_site_profiles', JSON.stringify(_prof)); } catch (e) { }
-                    } catch (e) {
+                    };
+                    let _sitesCached = false;
+                    try {
+                        const sc = JSON.parse(localStorage.getItem('donggua_sites_cache') || 'null');
+                        if (sc && sc.data && Array.isArray(sc.data.sites) && sc.data.sites.length && (Date.now() - (sc.ts || 0)) < 6 * 3600 * 1000) {
+                            applySitesData(sc.data);
+                            _sitesCached = true;
+                        }
+                    } catch (_) { }
+                    const fetchSites = fetchT('/api/sites', null, 8000).then(r => r.json()).then(sitesData => {
+                        applySitesData(sitesData);
+                        try { localStorage.setItem('donggua_sites_cache', JSON.stringify({ ts: Date.now(), data: sitesData })); } catch (_) { }
+                    }).catch(e => {
                         console.error('Sites Load Error:', e);
-                    }
+                    });
+                    if (!_sitesCached) await fetchSites;
 
                     // 6. 🔗 处理分享深链 ?play=（自动搜索并打开对应剧）
                     this.handleDeepLink();
@@ -25481,6 +26487,11 @@
                             delete s.dgFrameShare;
                             history.replaceState(Object.keys(s).length ? s : null, '');
                         }
+                        if (history.state && history.state.dgAppPage) {
+                            const sa = Object.assign({}, history.state);
+                            delete sa.dgAppPage;
+                            history.replaceState(Object.keys(sa).length ? sa : null, '');
+                        }
                         // 🔔 小卡片开着时刷新:它那条历史的滚动恢复还是 manual(见 _pushAskShow)→ 改回 auto
                         if (history.state && history.state.dgPushAsk && history.scrollRestoration === 'manual') history.scrollRestoration = 'auto';
                     } catch (e) { }
@@ -25510,6 +26521,7 @@
                         this.closeShorts(true);
                         return;
                     }
+                    if (this._appPageOnPop && this._appPageOnPop()) return; // 📱 站内 App 下载页自己那条历史
                     if (this._plOnPop()) return;   // 📚 片单页自己那条历史(见 _plOnPop)
                     if (this._slOnPop()) return;   // 🎞️「短剧」分类页自己那条历史(见 _slOnPop)
                     if (this._hsOnPop()) return;   // 🔥 片单广场自己那条历史(见 _hsOnPop)
@@ -26245,6 +27257,8 @@
                 },
 
                 goHome() {
+                    // 📱 站内「App 下载」页开着:直接关掉回到首页原位置
+                    if (this.appPageOpen && !this.showDetail) { this.closeAppPage(); return; }
                     // 📱 短剧竖屏刷开着(安卓 App 返回键经 vueApp.searched 走到这里):先退一层
                     if (this.shortsOpen && !this.showDetail) { this._shortsBackKey(); return; }
                     // 🎞️「短剧」分类页开着:关它回首页
@@ -27897,6 +28911,48 @@
                     this.closeHotSquare(true);
                     return true;
                 },
+                // ---- 📱 站内内置「App 下载」页(不跳转离开 SPA,返回 1 点秒回) ----
+                openAppPage() {
+                    if (this.appPageOpen) return;
+                    this._appPageOpener = document.activeElement;
+                    this._appPageHomeY = window.scrollY || 0;
+                    this.appPageOpen = true;
+                    try { document.documentElement.style.overflow = 'hidden'; } catch (e) { }
+                    try { history.pushState(Object.assign({}, history.state || {}, { dgAppPage: 1 }), ''); this._appPageHist = true; } catch (e) { this._appPageHist = false; }
+                },
+                closeAppPage(fromPop) {
+                    if (!this.appPageOpen) return;
+                    this.appPageOpen = false;
+                    try { document.documentElement.style.overflow = ''; } catch (e) { }
+                    if (this._appPageHist && !fromPop) { this._appPageBackAt = Date.now(); try { history.back(); } catch (e) { } }
+                    this._appPageHist = false;
+                    const op = this._appPageOpener;
+                    this._appPageOpener = null;
+                    this.$nextTick(() => {
+                        if (op && op.isConnected && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { } }
+                    });
+                },
+                _appPageOnPop() {
+                    if (this._appPageBackAt) {
+                        const mine = Date.now() - this._appPageBackAt < 1500;
+                        this._appPageBackAt = 0;
+                        if (mine) return true;
+                    }
+                    if (!this.appPageOpen || !this._appPageHist) return false;
+                    if (history.state && history.state.dgAppPage) return false;
+                    this._appPageHist = false;
+                    this.closeAppPage(true);
+                    return true;
+                },
+                // 🔍 播放页详情卡点导演 / 编剧 / 主演名字:收起播放页并在站内搜索该影人
+                searchPerson(name) {
+                    const q = String(name || '').trim();
+                    if (!q) return;
+                    this._relJump = true;
+                    try { this.closeDetail(); } finally { this._relJump = false; }
+                    if (this.showDetail) return;
+                    this.autoSearch(q);
+                },
                 // ---- 投稿到热门片单(自己的片单页;同步账号才行,站长开了投稿才出)----
                 async loadHotSubs(force) {
                     if (!this.hotPl.submit || !this.plCanShare) return;
@@ -28708,12 +29764,13 @@
                     this.fbOldMail = '';
                     this.fbAccMail = this.feedbackMail ? this._fbAccountMail() : '';
                     this.fbCat = '';
+                    this.fbStallConfirm = false;
                     this.fbCtx = (ctx && typeof ctx === 'object') ? ctx : this._fbSnapshot();
                     this.reqKind = !this.feedbackOn ? 'request' : ['request', 'playback', 'other'].includes(kind) ? kind : '';   // 反馈中心关着 = 只有求片
                     this.showRequestModal = true;
                     this.loadMyRequests();
                 },
-                fbSetKind(k) { this.reqKind = k; },
+                fbSetKind(k) { this.reqKind = k; this.fbStallConfirm = false; },
                 // 必填的都填了没有(提交按钮能不能点)
                 fbReady() {
                     const k = this.reqKind || 'request', name = this.reqForm.name.trim();
@@ -28850,6 +29907,7 @@
                         this.fbCtx = (c && typeof c === 'object') ? c : this._fbSnapshot();
                     }
                     this.reqRefillFromId = r.id || null;
+                    this.fbStallConfirm = false;
                     this.fbOldMail = this.feedbackMail && !this.fbAccMail ? (r.mail_to || '') : '';
                     this.$nextTick(() => {
                         const panel = document.querySelector('.req-modal .req-form');
@@ -28862,14 +29920,20 @@
                     const anon = this._fbAnonKey(create);
                     return anon ? { anon } : null;
                 },
-                async submitRequest() {
+                async submitRequest(confirmed) {
                     const kind = this.reqKind || 'request';
                     const f = this.reqForm;
                     if (this.reqSubmitting || !this.fbReady()) return;
                     const mail = this.feedbackMail && !this.fbAccMail ? String(this.fbEmail || '').trim() : '';
                     if (mail && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(mail)) { alert('邮箱格式不对，检查一下；不想留邮箱就清空'); return; }
                     const auth = (this.syncToken || this.feedbackAnon) ? this._fbAuth(true) : null;
-                    if (!auth) { this.showRequestModal = false; if (this.promptLogin) this.promptLogin(); return; }
+                    if (!auth) { this.showRequestModal = false; this.fbStallConfirm = false; if (this.promptLogin) this.promptLogin(); return; }
+                    // 🐢 卡顿反馈提交前二次确认：提醒先切资源站 / 开「自动选最快」，确认所有资源站都不行再提交（补充信息重提不再重复弹）
+                    if (kind === 'playback' && this.fbCat === 'stall' && !this.reqRefillFromId && confirmed !== true) {
+                        this.fbStallConfirm = true;
+                        return;
+                    }
+                    this.fbStallConfirm = false;
                     this.reqSubmitting = true;
                     try {
                         const label = localStorage.getItem('emax_auth_type') === 'v2board' ? (localStorage.getItem('emax_v2board_email') || '') : '';
@@ -28910,6 +29974,37 @@
                         } else { alert('提交失败: ' + (r.error || '')); }
                     } catch (e) { alert('提交失败，请重试'); }
                     this.reqSubmitting = false;
+                },
+                // 🐢 卡顿反馈确认框里的三个动作：确认仍提交 / 关弹窗去切换线路 / 一键开启「自动选最快」
+                fbConfirmStallSubmit() {
+                    this.fbStallConfirm = false;
+                    return this.submitRequest(true);
+                },
+                fbGoSwitchLine() {
+                    this.fbStallConfirm = false;
+                    if (this.showDetail && !this.previewLocked) {
+                        this.showRequestModal = false;
+                        this.$nextTick(() => {
+                            try {
+                                const el = document.querySelector('[data-sec="lines"]');
+                                if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            } catch (e) { }
+                        });
+                    }
+                },
+                fbTryAutoFastest() {
+                    this.fbStallConfirm = false;
+                    this.showRequestModal = false;
+                    if (!this.autoFastOn() && this.toggleAutoFastest) this.toggleAutoFastest();
+                    if (this.autoFastOn()) {
+                        try { if (this.showMiniToast) this.showMiniToast('🚀 已开启「自动选最快」，现在也可以先换条其他线路试试'); } catch (e) { }
+                        this.$nextTick(() => {
+                            try {
+                                const el = document.querySelector('[data-sec="lines"]');
+                                if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            } catch (e) { }
+                        });
+                    }
                 },
                 async cancelRequest(r) {
                     const auth = this._fbAuthBoth();
@@ -28955,6 +30050,17 @@
                 },
 
                 fetchHero(again) {
+                    // ⚡ 同会话 10 分钟内有轮播缓存:回首页立刻秒显(不闪骨架),后台照常拉最新覆盖
+                    const _hDb = HOME_DB ? 1 : 0;
+                    if (!this.heroList.length && !again) {
+                        try {
+                            const hc = JSON.parse(sessionStorage.getItem('donggua_hero_cache') || 'null');
+                            if (hc && hc.db === _hDb && Array.isArray(hc.list) && hc.list.length && (Date.now() - (hc.ts || 0)) < 10 * 60 * 1000) {
+                                this.heroList = hc.list;
+                                this.heroState = 'ok';
+                            }
+                        } catch (_) { }
+                    }
                     // 占位(.hero-ph):还没有轮播就先占住高度;tmdbFetch 没有超时,12s 还没回来就撤掉占位(晚到的数据照样会显示)
                     //   again = 隔一会儿再问的(见 _homeDbLater):占位已经撤了,别每次又闪一下
                     if (!this.heroList.length && !again) this.heroState = 'wait';
@@ -28972,6 +30078,9 @@
                                     backdrop: this.magArt(item, TMDB_HERO_SIZE),
                                     rawData: item
                                 }));
+                                if (this.heroList.length) {
+                                    try { sessionStorage.setItem('donggua_hero_cache', JSON.stringify({ ts: Date.now(), db: _hDb, list: this.heroList })); } catch (_) { }
+                                }
                                 // 指示条(<dg-hero-dots>)看到换了一批会自己回到第 1 张
                             }
                             this.heroState = this.heroList.length ? 'ok' : 'none';
@@ -30285,7 +31394,7 @@
                     const epName = (cur && cur.name) || '';
                     // 🔁 用户在「弹幕不对?换一个」里给这部剧挑过候选:末尾加 |c:编号(服务器只用那一部;地址变了,浏览器 / CF 缓存也各是各的)
                     const pick = this._dmPickNow();
-                    const id = encodeURIComponent(this.currentGroup.name + '|' + epName + '|v6' + this._danmakuHints() + (pick ? '|c:' + pick.c : ''));
+                    const id = encodeURIComponent(this.currentGroup.name + '|' + epName + '|v8' + this._danmakuHints() + (pick ? '|c:' + pick.c : ''));
                     return {
                         // 💬 用户弹幕:DPlayer 的第二个弹幕端点,和平台弹幕合进同一个列表(见 _dmBackend.readUser / lib/comments)。
                         //    id 与平台弹幕相同(_dmBackend 靠它丢晚到的旧弹幕);token 参数可以是空的 —— 带着它 Service Worker 就不缓存这个请求
@@ -30294,7 +31403,9 @@
                         // 改 URL 即让旧的中毒缓存 miss、重新拉取。服务器只取 split('|') 的前两段(剧名|集名)，第三段被忽略、
                         // 不影响匹配与服务器缓存键。将来若再需强制刷新弹幕缓存，把版本号往上 bump 即可。
                         // (v2→v3: 修"带年份期号撞任意年份同月日"串台;v3→v4: 综艺匹配16项对抗审查大修后再冲一次缓存;
-                        //  v4→v5: 带上我方的分类/年份/集数提示,服务器据此排除同名电影↔综艺、不同年份的翻拍、别的季)
+                        //  v4→v5: 带上我方的分类/年份/集数提示,服务器据此排除同名电影↔综艺、不同年份的翻拍、别的季;
+                        //  v5→v7: 综艺刚开播/腾讯半截弹幕(如喜人奇妙夜3 第3期上只到 8 分钟)降为短期缓存,冲掉浏览器已缓存的半截响应;
+                        //  v7→v8: 爱奇艺分段综艺整集拼接(如喜剧大赛2 第10期上三段 112 分钟),冲掉此前浏览器/CDN 已缓存的 40 分钟单段错配响应)
                         id,
                         api: '/api/danmaku/',
                         user: '观众',
@@ -30324,7 +31435,7 @@
                     const cur = (this.episodeList || []).find(e => e.url === this.currentUrl);
                     // 日期式综艺(按腾讯发布日期认集):带上发弹幕请求时的视频时长,服务器才估得出自动用的是哪一部
                     const s = _dmBackend.sent;
-                    const raw = g.name + '|' + ((cur && cur.name) || '') + '|v6' + this._danmakuHints() + ((s && s.key === _dmBackend.key && s.d) ? '|d:' + s.d : '');
+                    const raw = g.name + '|' + ((cur && cur.name) || '') + '|v8' + this._danmakuHints() + ((s && s.key === _dmBackend.key && s.d) ? '|d:' + s.d : '');
                     const c = this._dmPickCache;
                     let r = (c && c.raw === raw && Date.now() - c.at < 300e3) ? c.r : null;
                     if (!r) {
@@ -32799,6 +33910,7 @@
                         dmTime.install(dp);   // 🗨️ 弹幕时间映射(新实例的 options.time 是原始的,要重新挂)
                         try { dgDpClockUi(dp, document, /mobile/i.test(navigator.userAgent)); } catch (e) { }   // ⏱️ 进度条显示清单时间(移动端判断与 DPlayer 同一条)
                         try { dgVolZero.install(dp); } catch (e) { console.warn('[播放器] 音量检查失败:', e && e.message); }   // 🔇 手机上记住的音量是 0 → 恢复
+                        try { dgIosFs.install(dp, document.getElementById('dplayer'), window, document); } catch (e) { console.warn('[播放器] iPhone 全屏适配失败:', e && e.message); }   // 📱 iPhone 全屏改走网页全屏 + 竖屏自动 90° 横屏（保弹幕）
 
                         // ========== 🔧 设置菜单修复 ==========
                         setTimeout(() => {
@@ -33460,7 +34572,7 @@
                                     },
                                     // 去均值 Pearson(响度包络的形状相关,音量/码率无关)
                                     _p(a, ao, b, bo, w) { let ma = 0, mb = 0; for (let i = 0; i < w; i++) { ma += a[ao + i]; mb += b[bo + i]; } ma /= w; mb /= w; let d = 0, na = 0, nb = 0; for (let i = 0; i < w; i++) { const x = a[ao + i] - ma, y = b[bo + i] - mb; d += x * y; na += x * x; nb += y * y; } return (na > 1e-9 && nb > 1e-9) ? d / Math.sqrt(na * nb) : 0; },
-                                    // —— 学习:全 lag 粗扫(30s窗找最亮对齐) → 候选逐个 5s 窗量程 + 2s 窗精修首尾 + 整段复核 ——
+                                    // —— 学习:全 lag 粗扫(30s窗找最亮对齐) → 候选逐个 5s 窗量程(平稳乐段断窗时按响度比桥接并走 IntroCore.locate 复核) + 2s 窗精修首尾 + 整段复核 ——
                                     //   双过滤(连续5s窗≥0.5达15s+ 且 整段≥0.6)已在真实数据上验证:同片头 conf≈0.89,倒序负样本全灭。
                                     async _xcorrLearn(eA, nA, eB, nB) {
                                         const CW = 300, CHOP = 20, EW = 50, EHOP = 10, MINL = 150, MAXL = 1500;
@@ -33478,6 +34590,44 @@
                                         lagP.sort((x, y) => y.p - x.p);
                                         const cands = [];
                                         for (const c of lagP) { if (c.p < 0.55) break; if (cands.every(x => Math.abs(x.lag - c.lag) > 50)) cands.push(c); if (cands.length >= 8) break; }
+                                        let ctxL = null;
+                                        const getCtxL = () => ctxL || (ctxL = { eA: eA.subarray(0, nA), eB: eB.subarray(0, nB), covA: new Uint8Array(nA).fill(1), covB: new Uint8Array(nB).fill(1) });
+                                        // 校验一段候选区间并做连续 2s 边界精修:只从当前边界连续外扩或内收,绝不跨过无关空隙去抓 st-30 处的孤立 2s 巧合(曾把生活大爆炸 S1 第1/2集 20s 片尾拉进 3s 对白导致 Pearson 0.79→0.48 误杀)
+                                        const evalSpan = (rl, i0, i1, st, en, isBridged) => {
+                                            // 开头位置(两集都在前60s)的未桥接区段放宽到 ≥5s——贴片广告常短于片头的 15s 门槛;桥接段与其余位置一律须 ≥15s 防噪声
+                                            const headish = !isBridged && st < 600 && st - rl < 600, minl = headish ? 50 : MINL;
+                                            let len = en - st; if (len < minl) return null; if (len > MAXL) { len = MAXL; en = st + len; }
+                                            const minP = isBridged ? 0.7 : 0.6, pWhole = this._p(eA, st, eB, st - rl, len);
+                                            if (pWhole < minP) return null;
+                                            let st2 = st, en2 = en;
+                                            if (st + 20 <= i1 && this._p(eA, st, eB, st - rl, 20) >= 0.5) {
+                                                for (let s = st - 2; s >= Math.max(i0, st - 10); s -= 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) st2 = s; else break; }
+                                            } else {
+                                                for (let s = st + 2; s <= st + 30 && s + 20 <= i1; s += 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) { st2 = s; break; } }
+                                            }
+                                            if (en - 20 >= i0 && this._p(eA, en - 20, eB, en - 20 - rl, 20) >= 0.5) {
+                                                for (let s = en - 18; s + 20 <= Math.min(i1, en + 10); s += 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) en2 = s + 20; else break; }
+                                            } else {
+                                                for (let s = Math.min(en - 22, i1 - 20); s >= Math.max(st2, en - 50); s -= 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) { en2 = s + 20; break; } }
+                                            }
+                                            if (en2 - st2 < minl) { st2 = st; en2 = en; }
+                                            let conf = this._p(eA, st2, eB, st2 - rl, en2 - st2);
+                                            if (conf < minP) { st2 = st; en2 = en; conf = pWhole; }
+                                            if (conf < minP) return null;
+                                            if (isBridged) {
+                                                // 桥接段必过 IntroCore.locate 原位复核(响度比 + 10s 子窗 + HIT_CONF),防无关音频借桥接造假;尾部对不上时同步收回
+                                                const b0 = Math.max(0, st2 - rl - 20), b1 = Math.min(nB, en2 - rl + 20);
+                                                const loc = IntroCore.locate(eA.subarray(st2, en2), eB.subarray(b0, b1), b1 - b0, null);
+                                                if (!loc || Math.abs((b0 + loc.at) - (st2 - rl)) > 10) return null;
+                                                if (loc.len < en2 - st2) {
+                                                    en2 = st2 + loc.len;
+                                                    if (en2 - st2 < minl) return null;
+                                                    conf = this._p(eA, st2, eB, st2 - rl, en2 - st2);
+                                                    if (conf < minP) return null;
+                                                }
+                                            }
+                                            return { aStart: st2, bStart: st2 - rl, len: en2 - st2, conf };
+                                        };
                                         const regs = [];
                                         for (const c of cands) {
                                             let rl = c.lag, rp = -1;   // lag 微调 ±0.3s
@@ -33489,24 +34639,50 @@
                                                 if (bp > rp) { rp = bp; rl = lag; }
                                             }
                                             const i0 = Math.max(0, rl), i1 = Math.min(nA, nB + rl);
-                                            let st = -1, en = -1, cs = -1;   // 沿对齐扫 5s 窗,取最长连续 ≥0.5 区段
+                                            const runs = []; let cs = -1;   // 沿对齐扫 5s 窗,收集全部 ≥0.5 连续区段
                                             for (let s = i0; s + EW <= i1; s += EHOP) {
                                                 const p = this._p(eA, s, eB, s - rl, EW);
-                                                if (p >= 0.5) { if (cs < 0) cs = s; if (s + EW - cs > en - st) { st = cs; en = s + EW; } }
-                                                else cs = -1;
+                                                if (p >= 0.5) { if (cs < 0) cs = s; }
+                                                else if (cs >= 0) { runs.push({ st: cs, en: s - EHOP + EW }); cs = -1; }
                                             }
-                                            if (st < 0) continue;
-                                            // 开头位置(两集都在前60s)的区段放宽到 ≥5s——贴片广告常短于片头的 15s 门槛;其余仍须 ≥15s 防噪声
-                                            const headish = st < 600 && st - rl < 600, minl = headish ? 50 : MINL;
-                                            let len = en - st; if (len < minl) continue; if (len > MAXL) { len = MAXL; en = st + len; }
-                                            if (this._p(eA, st, eB, st - rl, len) < 0.6) continue;
-                                            let st2 = st, en2 = en;   // 2s 窗精修首尾(±1s,防 5s 窗溢出边界导致"跳过头"多跳几秒)
-                                            for (let s = Math.max(i0, st - 30); s <= st + 30 && s + 20 <= i1; s += 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) { st2 = s; break; } }
-                                            for (let s = Math.min(en, i1 - 20); s >= en - 60; s -= 2) { if (this._p(eA, s, eB, s - rl, 20) >= 0.5) { en2 = s + 20; break; } }
-                                            if (en2 - st2 < minl) continue;
-                                            const conf = this._p(eA, st2, eB, st2 - rl, en2 - st2);
-                                            if (conf < 0.6) continue;
-                                            regs.push({ aStart: st2, bStart: st2 - rl, len: en2 - st2, conf });
+                                            if (cs >= 0) runs.push({ st: cs, en: i0 + Math.floor((i1 - EW - i0) / EHOP) * EHOP + EW });
+                                            if (!runs.length) continue;
+                                            let uBest = runs[0];
+                                            for (const r of runs) if (r.en - r.st > uBest.en - uBest.st) uBest = r;
+                                            const rawRes = evalSpan(rl, i0, i1, uBest.st, uBest.en, false);
+                                            // 🧵 短片头/片尾中段掉窗(如生活大爆炸 22s 摇滚主题曲副歌响度平坦,5s Pearson 偶发掉到 0.3~0.49 把片头截成 14s+11s 两截双双 <15s):
+                                            //   同 lag 上相邻 ≤15s 的 5s 区段,若重叠或经 IntroCore.levelWalk 逐秒响度比连得上,串成一簇再走 evalSpan(整段≥0.7 + IntroCore.locate 复核);
+                                            //   簇首尾偶发粘到无关巧合段导致整簇未过时,去首/去尾再试(簇通常仅 2~5 段)。
+                                            let brRes = null;
+                                            if (runs.length >= 2) {
+                                                const cL = getCtxL();
+                                                let grp = [runs[0]];
+                                                const finish = (g) => {
+                                                    if (g.length < 2) return;
+                                                    const tryRange = (a, b) => {
+                                                        if (b <= a) return false;
+                                                        const cand = evalSpan(rl, i0, i1, g[a].st, g[b].en, true);
+                                                        if (cand && (!brRes || cand.len > brRes.len)) brRes = cand;
+                                                        return !!cand;
+                                                    };
+                                                    if (!tryRange(0, g.length - 1) && g.length >= 3) {
+                                                        tryRange(1, g.length - 1);
+                                                        tryRange(0, g.length - 2);
+                                                    }
+                                                };
+                                                for (let k = 1; k < runs.length; k++) {
+                                                    const nx = runs[k], prev = grp[grp.length - 1], prevEn = prev.en;
+                                                    // 绝不跨 ≥1s 公共静音桥接(与 levelWalk 同口径:片头后黑场静音之后的巧合段不能粘进片头,生活大爆炸去广告通道第 5/6 集曾因此越界进正片 5.8s)
+                                                    const silGap = IntroCore.hasBothSil(cL, rl, Math.max(prev.st, prevEn - 60), Math.min(i1, nx.st + 20), 10);
+                                                    if (!silGap && (nx.st <= prevEn || (nx.st <= prevEn + 150 && IntroCore.levelWalk(cL, rl, prevEn, Math.min(i1, nx.st + 20), 0) >= nx.st))) {
+                                                        grp.push(nx); continue;
+                                                    }
+                                                    finish(grp); grp = [nx];
+                                                }
+                                                finish(grp);
+                                            }
+                                            const pick = (!rawRes || (brRes && brRes.len > rawRes.len + 40)) ? (brRes || rawRes) : rawRes;
+                                            if (pick) regs.push(pick);
                                         }
                                         if (!regs.length) return null;
                                         regs.sort((x, y) => y.len - x.len);
@@ -33604,14 +34780,25 @@
                                             if (bp > rp) { rp = bp; rl = lag; }
                                         }
                                         const head = this._run2s(eA, eB, rl, 0, eA.length);
-                                        if (!head || head.en - head.st < 100) return null;   // 头部区段至少 10s,否则退回粗结果
-                                        if (this._p(eA, head.st, eB, head.st - rl, head.en - head.st) < 0.6) return null;
+                                        if (!head || head.en - head.st < 60) return null;   // 头部区段至少 6s(短于 10s 的短种子须经 levelWalk 走到 ≥12s 并过 locate 复核,修短摇滚片头副歌劈断 2s 窗导致退回粗对齐)
+                                        const shortSeed = head.en - head.st < 100;
                                         // 循环续接:断点后 ≤12s 内、lag 移 ±15s 里找 ≥8s 的后续区段(脏流空洞可能不止一个),每跳独立过 0.6 复核防伪链
                                         const ctx = { eA, eB, covA: IntroCore.coverage(sessA.chunks, baseA, eA.length), covB: IntroCore.coverage(sessB.chunks, baseB, eB.length) };
                                         const ce = Math.round((aStartSec - baseA + lenSec) * EHZ);
                                         // 🧵 中段掉窗:2s 窗只看形状,平稳的音乐段会随机掉到 0.5 以下,最长连续段可能只有片头的一小截(云之羽 zy360 26s,真实 94s)。同 lag 接着走到真正对不上为止,见 IntroCore.levelWalk;往后走不看粗对齐多长(粗对齐的 5s 窗同样会掉,长风渡 1080zyk 只到 69s,真实 106s),有 MAX_OP 兜着。走完不再做整段 Pearson 复核:走路要解决的正是平稳段 Pearson 低,复核只会把它退回去(权力的游戏 zy360 走到 91.4s 被退回 72.4s,老友记 1080zyk 83.1s,真实片头约到 97/103s)
-                                        const winTo = ce - head.en > 100 ? ce + 30 : 0;
+                                        const winTo = !shortSeed && ce - head.en > 100 ? ce + 30 : 0;
                                         const chainEnd = IntroCore.levelWalk(ctx, rl, head.en, head.st + IntroCore.MAX_OP * EHZ, winTo);
+                                        // 裁掉片头起点处 2s 窗因起音台阶提前抓取的冷开场越界(≤2.5s),再校验头部区段相关性
+                                        const st = IntroCore.headCut(ctx, rl, head.st, chainEnd).start;
+                                        if (shortSeed) {
+                                            if (chainEnd - st < 120 || head.en - st < 50) return null;
+                                            if (this._p(eA, st, eB, st - rl, head.en - st) < 0.6) return null;
+                                        } else {
+                                            if (head.en - st < 70) return null;
+                                            const pRaw = this._p(eA, head.st, eB, head.st - rl, head.en - head.st);
+                                            const pTrim = st > head.st ? this._p(eA, st, eB, st - rl, head.en - st) : pRaw;
+                                            if (pRaw < 0.6 && pTrim < 0.6) return null;
+                                        }
                                         let curEnA = chainEnd, curLag = rl, hops = 0;
                                         while (hops < 4) {
                                             let cont = null, bestLen = 0;
@@ -33623,16 +34810,22 @@
                                                 }
                                             }
                                             if (!cont) break;
-                                            curLag = cont.lag; curEnA = IntroCore.levelWalk(ctx, curLag, cont.r.en, head.st + IntroCore.MAX_OP * EHZ, winTo); hops++;
+                                            curLag = cont.lag; curEnA = IntroCore.levelWalk(ctx, curLag, cont.r.en, st + IntroCore.MAX_OP * EHZ, winTo); hops++;
                                         }
-                                        const tail = IntroCore.tailCut(ctx, curLag, head.st, curEnA);
+                                        const tail = IntroCore.tailCut(ctx, curLag, st, curEnA);
+                                        if (shortSeed) {
+                                            if (tail.end - st < 120) return null;
+                                            const b0 = Math.max(0, st - rl - 20), b1 = Math.min(eB.length, tail.end - curLag + 20);
+                                            const loc = IntroCore.locate(eA.subarray(st, tail.end), eB.subarray(b0, b1), b1 - b0, null);
+                                            if (!loc || Math.abs((b0 + loc.at) - (st - rl)) > 10) return null;
+                                        }
                                         const extA = IntroCore.silenceExt(eA, ctx.covA, tail.end), extB = IntroCore.silenceExt(eB, ctx.covB, tail.end - curLag);
                                         // 包络随公共段一起变长:一次误命中才不至于跳掉更多正片,定位时尾部也才核对得到(跨空洞续接的部分也进包络,否则别的集没有这段尾巴时会盲跳过去)
                                         const envEnd = tail.end;
                                         return {
-                                            osA: baseA + head.st / EHZ, comA: baseA + tail.end / EHZ, oeA: baseA + (tail.end + extA) / EHZ,
-                                            osB: baseB + (head.st - rl) / EHZ, comB: baseB + (tail.end - curLag) / EHZ, oeB: baseB + (tail.end - curLag + extB) / EHZ,
-                                            headEnv: eA.slice(head.st, envEnd), headSec: (envEnd - head.st) / EHZ,
+                                            osA: baseA + st / EHZ, comA: baseA + tail.end / EHZ, oeA: baseA + (tail.end + extA) / EHZ,
+                                            osB: baseB + (st - rl) / EHZ, comB: baseB + (tail.end - curLag) / EHZ, oeB: baseB + (tail.end - curLag + extB) / EHZ,
+                                            headEnv: eA.slice(st, envEnd), headSec: (envEnd - st) / EHZ,
                                             conf: rp, bridged: hops > 0
                                         };
                                     },
@@ -33895,10 +35088,10 @@
                                         // 片尾学习只给 1 次机会(不像片头 2 次):失败大概率是"这剧结尾本来就没有跨集重复的固定音频"
                                         // (花絮/彩蛋/下集预告每集都不同),换一对集重试大概率还是学不出,为小概率省流量而不值得。
                                         if (!sib || st.outroTries >= 1) return false;
-                                        st.outroTries++;
                                         const sA = this._mkTailSess(curUrl), sB = this._mkTailSess(sib.url);
                                         const okA = await this._fetchTailEnv(sA, F), okB = await this._fetchTailEnv(sB, F);
                                         if (!okA || !okB) return false;
+                                        st.outroTries++;   // 两集尾部都抓全进入比对才算试过一次;中途让路(如点「跳过片头」拖动清空缓冲)或断网不耗掉唯一机会,交由 _outroLater / 下一集重试
                                         const r = await this._xcorrLearn(sA.env, sA.n, sB.env, sB.n);
                                         if (!r || r.len < 150) { console.log('[AFP离线] 两集尾部未见稳定公共片尾'); return false; }
                                         const edA = sA.baseStart + r.aStart / this.EHZ, edB = sB.baseStart + r.bStart / this.EHZ;
@@ -34266,15 +35459,17 @@
                                             // 云端来的已验证片尾包络别丢:借用片头失配回退学习的场景里,片尾可能已实测命中转正,新记录要带着它
                                             const keepO = saved && saved.oenv && !saved.oB ? { oenv: saved.oenv, odur: saved.odur, oend: saved.oend || 0, oech: saved.oech || '' } : { oenv: null, odur: 0, oend: 0, oech: '' };
                                             const learned = { env: headEnv, sec: headSec, dur, maxStart: Math.max(os1, os2), pid, peps, psite: o.site, pk, benv, bdur: bp ? bp.len / this.EHZ : 0, bdv: bp ? IntroCore.BUMP_V : 0, oenv: keepO.oenv, odur: keepO.odur, oend: keepO.oend, oech: keepO.oech };
-                                            st.phase = 'learned'; done = true;
+                                            st.phase = 'learned'; done = true; st.intro = learned;
                                             this._epDone[epK] = 1; this._epDone[this._doneKey(o, sib.ep)] = 1;
-                                            const outroLearned = needOutro ? await this._learnOutro(o, F, curUrl, sib, st, learned) : false;
-                                            if (!outroLearned) { this._envSave(o, headEnv, headSec, Math.max(os1, os2), dur, benv, bp ? bp.len / this.EHZ : 0, keepO.oenv, keepO.odur, learned); st.intro = learned; }
+                                            // 片头学完立刻落盘并上传云端,别等 _learnOutro:后者抓取 4 分钟×2 尾部期间用户一点「跳过片头」或缓冲抖动让路就会抛异常,
+                                            // 曾导致 79 部剧上传了 mv:2 片头标记却丢失包络(后续集无法确认转正),且提前扣掉 outroTries 把整会话片尾锁死
+                                            this._envSave(o, headEnv, headSec, Math.max(os1, os2), dur, benv, bp ? bp.len / this.EHZ : 0, keepO.oenv, keepO.odur, learned);
                                             try { if (typeof dp !== 'undefined' && dp && this._isCurEp(o, o.ep)) dp.notice('✓ 已智能识别片头', 2500); } catch (e) { }
                                             console.log('[AFP离线] ✅ 学习成功: 片头 ' + dur.toFixed(0) + 's @本集 ' + os1.toFixed(1) + '→' + oe1.toFixed(1) + 's / 第' + sib.ep + '集 ' + os2.toFixed(1) + '→' + oe2.toFixed(1) + 's' + (bumpA ? ' + 开头贴片 ' + bumpA.bs + '→' + bumpA.be + 's' : '') + ' (' + (fine ? '已局部精修' + (fine.bridged ? '+跨空洞续接' : '') : '粗对齐') + ',会话流量 ' + this._mb.toFixed(0) + 'MB;后续集将自动定位)');
+                                            if (needOutro) await this._learnOutro(o, F, curUrl, sib, st, learned);
                                         } catch (e) {
                                             if (e && /解不了/.test(e.message)) st.noDecode = 1;
-                                            console.warn('[AFP离线] 失败(最多再自动试' + Math.max(0, 2 - st.tries) + '次),本次回退边看边学:', e && e.message);
+                                            console.warn(done ? '[AFP离线] 片尾分析让路/失败,稍后自动重试:' : '[AFP离线] 失败(最多再自动试' + Math.max(0, 2 - st.tries) + '次),本次回退边看边学:', e && e.message);
                                             if (wantOutro) this._outroLater(o, epK, myToken);   // 片尾还没找成(让路 / 网络断):本集放着的时候再试
                                         } finally {
                                             if (!done && st.phase === 'pending') st.phase = back === 'learned' ? 'learned' : 'idle';
@@ -34723,8 +35918,11 @@
                                             html += row('dmstyle', '弹幕样式', '<span class="dg-mob-arrow">›</span>');
                                             html += row('dmoffset', '弹幕时间', '<span class="dg-mob-arrow"><span class="dg-dmoff-val"></span> ›</span>');   // 🗨️ 手机入口:按钮在弹幕设置面板里,这一行显示当前值并直接打开到那里
                                         }
+                                        const _iosNoFs = dgIosFs.noElFs(navigator.userAgent, document.documentElement);
+                                        const _iosPwa = _iosNoFs && dgIosFs.isStandalone(window);
                                         if (pipBtn) html += row('pip', '画中画', '<span class="dg-mob-arrow">›</span>');
-                                        html += row('webfull', '网页全屏', '<span class="dg-mob-arrow dg-webfull-label">›</span>');
+                                        if (_iosPwa) html += row('nativefull', '系统原生全屏', '<span class="dg-mob-arrow">›</span>');
+                                        else html += row('webfull', _iosNoFs ? '弹幕横屏全屏' : '网页全屏', '<span class="dg-mob-arrow dg-webfull-label">›</span>');
                                         html += row('frame', '分享当前画面', '<span class="dg-mob-arrow">›</span>');   // 📸 直播/未登录预览由 .player-box.dg-no-frame 藏掉
                                         settingPanel.insertAdjacentHTML('beforeend', html);
                                         dmTime.render();   // 🗨️ 弹幕时间:面板和菜单行都已就位,写当前值(直播时隐藏)
@@ -34733,7 +35931,7 @@
                                         const setWebFullLabel = () => {
                                             const lbl = settingPanel.querySelector('.dg-mob-row[data-dg="webfull"] .dplayer-label');
                                             const on = !!(dp && dp.fullScreen && dp.fullScreen.isFullScreen('web'));
-                                            if (lbl) lbl.textContent = on ? '退出网页全屏' : '网页全屏';
+                                            if (lbl) lbl.textContent = _iosNoFs ? (on ? '退出弹幕全屏' : '弹幕横屏全屏') : (on ? '退出网页全屏' : '网页全屏');
                                         };
                                         // 状态同步:弹幕开关可能在弹幕样式面板/DPlayer 原生入口被改;网页全屏可能被 ESC/原按钮退出
                                         try { dp.on('danmaku_show', () => setDmKnob(true)); dp.on('danmaku_hide', () => setDmKnob(false)); } catch (e) { }
@@ -34779,6 +35977,8 @@
                                                         else dp.fullScreen.request('web');
                                                     }
                                                     setTimeout(setWebFullLabel, 50);
+                                                } else if (key === 'nativefull') {
+                                                    if (dp && dp.fullScreen && dp.fullScreen.requestNative) dp.fullScreen.requestNative();
                                                 } else if (key === 'frame') {
                                                     this.shareFrame();
                                                 }
@@ -35238,14 +36438,17 @@
                                 if (!_gFull()) return;   // 非全屏:不接管,让页面正常滚动
                                 if (e.target.closest('.dplayer-controller, .dplayer-setting-box, .dm-settings-panel, .intro-skip-btn, .mobile-play-overlay, .dplayer-mask, .dplayer-comment-box, .dplayer-bar-wrap, .dg-eps-panel, .dg-lock-btn')) return;
                                 const rect = container.getBoundingClientRect();
-                                _gx = e.touches[0].clientX; _gy = e.touches[0].clientY;
-                                const rx = (_gx - rect.left) / rect.width;
+                                const p = dgTouchLocal(rect, e.touches[0].clientX, e.touches[0].clientY, container.classList.contains('dg-ios-rot'));
+                                _gx = p.x; _gy = p.y;
+                                const rx = p.x / p.w;
                                 if (rx <= 1 / 3) _gmode = 'bri?';
                                 else if (rx >= 2 / 3 && !_gIOS) _gmode = 'vol?';
                             }, { passive: true });
                             container.addEventListener('touchmove', (e) => {
                                 if (!_gmode) return;
-                                const dx = e.touches[0].clientX - _gx, dy = e.touches[0].clientY - _gy;
+                                const rect = container.getBoundingClientRect();
+                                const p = dgTouchLocal(rect, e.touches[0].clientX, e.touches[0].clientY, container.classList.contains('dg-ios-rot'));
+                                const dx = p.x - _gx, dy = p.y - _gy;
                                 if (_gmode === 'bri?' || _gmode === 'vol?') {
                                     if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx) * 1.2) {
                                         // 锁定为竖向手势，记录起始值
@@ -35255,8 +36458,7 @@
                                     else return;
                                 }
                                 if (e.cancelable) e.preventDefault();  // 已锁定竖向手势 → 阻止页面滚动
-                                const rect = container.getBoundingClientRect();
-                                const delta = -dy / (rect.height * 0.7);  // 上滑为正；滑约 70% 屏高 = 全程
+                                const delta = -dy / (p.h * 0.7);  // 上滑为正；滑约 70% 屏高 = 全程
                                 if (_gmode === 'vol' && dp) {
                                     const v = Math.min(1, Math.max(0, _gstart + delta));
                                     try { dp.volume(v, true, true); } catch (err) { }
@@ -35322,8 +36524,9 @@
 
                             const now = Date.now();
                             const rect = container.getBoundingClientRect();
-                            const x = e.changedTouches[0].clientX - rect.left;
-                            const width = rect.width;
+                            const lp = dgTouchLocal(rect, e.changedTouches[0].clientX, e.changedTouches[0].clientY, container.classList.contains('dg-ios-rot'));
+                            const x = lp.x;
+                            const width = lp.w;
                             const isLeftSide = x < width * 0.35;   // 左侧 35%
                             const isRightSide = x > width * 0.65; // 右侧 35%
                             const isCenter = !isLeftSide && !isRightSide;  // 中间 30%
@@ -37059,7 +38262,7 @@
                     }
                 }
             }
-        }).component('dg-comments', window.DgComments).component('dg-related', window.DgRelated).component('dg-rate', window.DgRate).component('dg-shorts', window.DgShorts).component('dg-shorts-lib', window.DgShortsLib).component('dg-hero-dots', DgHeroDots).mount('#app');   // 💬 评论区组件(定义在 #app 后面那段 <script>);🎠 轮播指示条组件在 createApp 前面
+        }).component('dg-comments', window.DgComments).component('dg-related', window.DgRelated).component('dg-work-meta', window.DgWorkMeta).component('dg-app-page', window.DgAppPage).component('dg-rate', window.DgRate).component('dg-shorts', window.DgShorts).component('dg-shorts-lib', window.DgShortsLib).component('dg-hero-dots', DgHeroDots).mount('#app');   // 💬 评论区组件(定义在 #app 后面那段 <script>);🎠 轮播指示条组件在 createApp 前面
     </script>
 
     <!-- Register Service Worker with Auto-Update -->
