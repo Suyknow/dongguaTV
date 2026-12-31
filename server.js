@@ -696,7 +696,7 @@ class CacheManager {
                 // WAL 文件会无限增长(已观测到 4MB)占满磁盘。这里显式开启并限制 WAL 大小。
                 try {
                     this.db.pragma('journal_mode = WAL');
-                    this.db.pragma('wal_autocheckpoint = 1000'); // 约累计 4MB 自动 checkpoint
+                    this.db.pragma('wal_autocheckpoint = 1000'); // 约累计 4MB 自动 checkpoint(后台落盘线程接手后关掉,见下面的 dbCheckpoint)
                     this.db.pragma('synchronous = NORMAL');
                 } catch (e) { console.warn('[Cache] 设置 WAL pragma 失败:', e.message); }
 
@@ -939,6 +939,17 @@ const SWEEP_SLICE_MS = 25, SWEEP_GAP_MS = 100;
 
 const cacheManager = new CacheManager(CACHE_TYPE);
 cacheManager.cleanup();   // json 模式:启动时先把上次留在文件里的过期条目清掉
+
+// 💾 数据库落盘(把 -wal 搬进主文件)交给后台线程(见 lib/db-checkpoint):机械盘上一次要一两秒,以前在主线程做,整个网站跟着停。
+//    线程起不来 / 出错会自己改回主线程落盘。片库 title-index.db 的两个连接也交给它(下面建 titleIndex / titleAlias 时的 onOpen);
+//    CACHE_TYPE 不是 sqlite 时没有 cache.db(attach 直接跳过),但 title-index.db 照样在写,一样要管
+let dbCheckpoint = null;
+if (!process.env.VERCEL) {
+    try {
+        dbCheckpoint = require('./lib/db-checkpoint').createCheckpointer({ log: (...a) => console.log('[DB]', ...a) });
+        dbCheckpoint.attach(cacheManager.db, CACHE_DB_FILE);
+    } catch (e) { console.warn('[DB] 后台落盘没开,照旧由主线程落盘:', e.message); dbCheckpoint = null; }
+}
 
 // 定期清理过期缓存 (每小时执行一次)
 setInterval(() => {
@@ -1334,6 +1345,7 @@ if (!process.env.VERCEL) {
         fs.mkdirSync(path.dirname(TITLE_INDEX_DB_FILE), { recursive: true });   // TITLE_INDEX_DB 指到还没建的目录(Docker 只写了变量、忘了挂目录):自己建,不然索引整个用不了
         titleIndex = require('./lib/title-index').createTitleIndex({
             dbFile: TITLE_INDEX_DB_FILE,
+            onOpen: (db) => { if (dbCheckpoint) dbCheckpoint.attach(db, TITLE_INDEX_DB_FILE); },
             sites: () => allSites().filter(s => s && s.active !== false && !(kazumi && kazumi.isKzSite(s))),
             prepare: async () => !(REMOTE_DB_URL && !remoteDbCache && !(await loadRemoteDb())),
             // 只直连、不走 CORS 代理:全量要翻几万页,不能烧 Worker 额度;拿原文,模块自己判断是不是「暂不支持搜索」
@@ -1368,6 +1380,7 @@ if (titleFix) {
     try {
         titleAlias = require('./lib/title-alias').createTitleAlias({
             dbFile: TITLE_INDEX_DB_FILE,
+            onOpen: (db) => { if (dbCheckpoint) dbCheckpoint.attach(db, TITLE_INDEX_DB_FILE); },
             sites: () => allSites().filter(s => s && s.active !== false && !(kazumi && kazumi.isKzSite(s))),
             prepare: async () => !(REMOTE_DB_URL && !remoteDbCache && !(await loadRemoteDb())),
             httpGet: async (url, timeout) => (await axios.get(url, { timeout, responseType: 'text', transformResponse: [(x) => x], maxContentLength: 16 * 1024 * 1024 })).data,
@@ -5263,6 +5276,100 @@ app.get('/api/danmaku/cands', async (req, res) => {
     }
 });
 
+// 🗨️ 弹幕按片段对齐(见 lib/dm-cut;前端见 index.html <dg-dm-cut-core>):平台的剪辑和线路的不是同一个时,弹幕越往后错得越多。
+//   GET  /api/danmaku/cut?id=<和弹幕请求同一个 id>&src=<弹幕来源>&len=<线路这一集多少秒>
+//        → { code:0, dur:平台这一集的官方时长(0 = 不知道), alt:{ n, dur } 相邻一集, ref:上次好用的参考线路, pts:有人量过的结果或 null, bad:量不出来的位置,
+//             ad:1 = 这份是「片头后面录进了广告」、不用再量, none:1 有人找过没有参考线路 / 2 这个剪辑怎么都对不上 }
+//        &op=1 再带 n(平台第几集)和 eps:[{ n, dur, op }] 这一集和前后各一集的片头结束点
+//   POST /api/danmaku/cut { id, src, len, ref, pts, bad, ad, token } 交量好的结果(校验见 lib/dm-cut cleanPts);{ …, none:1 | 2 } 含义同上
+//   只记数字,服务器不碰视频
+const dmCut = process.env.VERCEL ? null : require('./lib/dm-cut').createDmCut({
+    get: async (url) => (await axios.get(url, { timeout: 8000, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36', Referer: 'https://www.iqiyi.com/' } })).data,
+    kv: { get: (k) => cacheManager.get('dmcut', k), set: (k, v, ttl) => cacheManager.set('dmcut', k, v, ttl) },
+    log: (...a) => console.log('[弹幕对齐]', ...a)
+});
+const DM_CUT_SRC = new Set(['qiyi']);   // 查得到官方时长的平台;前端 DM_CUT.SRC 同一份
+const dmCutLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, keyGenerator: ipKey, message: { error: '请求过于频繁' } });
+const dmCutEps = new Map();   // 剧|类型|年份|候选|来源 -> { lists:[选集…], exp }:一部剧的选集记一天,换集不用再搜
+// 这一集的弹幕用的是平台哪个视频:和取弹幕同一套搜索 + 认集,只看来源对得上的候选。'' = 没有;几个实例都搜失败 → 抛错(这次不算数)。
+//   日期式综艺、几段拼成一集的不管:那边的弹幕本来就是按时长认、按段拼的
+async function danmakuEpUrl(title, ep, hints, src) {
+    if (danmakuMarkers(ep).date) return '';
+    const yearM = String(title).match(/(?:19|20)\d{2}/);
+    const preferYear = yearM ? yearM[0] : (Number(hints.year) > 1900 ? String(Number(hints.year)) : null);
+    const key = [title, danmakuHintKind(hints) || '', preferYear || '', hints.cand || '', src].join('|');
+    let c = dmCutEps.get(key);
+    if (!c || c.exp < Date.now()) {
+        const tokens = String(process.env.DANMU_API_TOKEN || '').split(',').map(s => s.trim()), nt = String(title).replace(/\s+/g, '').toLowerCase();
+        // 刚取过弹幕的那个实例搜索结果还在,先用它(见 danmakuSearch 的缓存键)
+        const bases = String(process.env.DANMU_API_URL || '').split(',').map(s => s.trim()).filter(Boolean)
+            .map((b, i) => ({ b, t: tokens.length > 1 ? (tokens[i] || '') : (tokens[0] || ''), hot: danmakuSearchCache.has(b.replace(/\/$/, '') + '||' + nt) ? 0 : 1 })).sort((x, y) => x.hot - y.hot);
+        let lists = [], err = null;
+        for (let i = 0; i < bases.length && !lists.length; i++) {
+            try {
+                const animes = await danmakuSearch(bases[i].b, bases[i].t, title);
+                const { pool } = hints.cand ? danmakuForcedPool(animes, hints.cand) : danmakuRankCandidates(animes, title, hints);
+                lists = pool.map(a => a.episodes.map(e => ({ episodeTitle: e.episodeTitle, url: e.url }))).filter(l => l.some(e => danmakuSourceOf(e) === src)).slice(0, 2);
+            } catch (e) { err = e; }
+        }
+        if (!lists.length && err) throw err;
+        if (dmCutEps.size >= 200) dmCutEps.delete(dmCutEps.keys().next().value);
+        dmCutEps.set(key, c = { lists, exp: Date.now() + (lists.length ? 24 * 3600e3 : 10 * 60e3) });
+    }
+    for (const l of c.lists) {
+        if (danmakuIqiyiSubParts(l, ep)) return '';
+        const e = pickDanmakuEpisode(l, ep, preferYear);
+        if (e && e.url && danmakuSourceOf(e) === src) return String(e.url);
+    }
+    return '';
+}
+app.get('/api/danmaku/cut', dmCutLimiter, async (req, res) => {
+    const none = { code: 0, dur: 0 }, src = String(req.query.src || ''), len = Number(req.query.len);
+    res.set('Cache-Control', 'no-store');
+    if (!dmCut || !process.env.DANMU_API_URL || !DM_CUT_SRC.has(src)) return res.json(none);
+    const { title, ep, hints, cacheKey } = danmakuParseId(req.query.id);
+    if (!title || !ep) return res.json(none);
+    const key = cacheKey + '|' + src;
+    try {
+        let rec = dmCut.known(key);
+        if (!rec) {
+            if (!danmakuBudgetOk()) return res.json(none);
+            rec = await danmakuStore.once('cut|' + key, async () => {
+                const url = await danmakuEpUrl(title, ep, hints, src);
+                return dmCut.note(key, url ? await dmCut.official(url) : null);
+            });
+        }
+        if (req.query.op === '1' && rec.dur && !rec.eps && danmakuBudgetOk()) {
+            rec = await danmakuStore.once('cutop|' + key, async () => {
+                const url = await danmakuEpUrl(title, ep, hints, src);
+                return dmCut.setEps(key, url ? await dmCut.openings(url) : []) || rec;
+            });
+        }
+        const had = rec.dur && len > 0 ? dmCut.read(key, len) : null;
+        res.json({ code: 0, dur: rec.dur, alt: rec.alt || null, ref: (had && had.ref) || dmCut.hint(title), pts: had ? had.pts : null, bad: had ? had.bad : [], ad: had && had.ad ? 1 : 0, none: had ? 0 : dmCut.noRef(rec, len), n: rec.n || 0, eps: rec.eps || null });
+    } catch (e) {
+        console.warn(`[弹幕对齐] 查平台时长失败 ${title}|${ep}: ${e.code || ''} ${e.response ? 'HTTP' + e.response.status : e.message}`);
+        res.json(Object.assign({ why: 'fail' }, none));
+    }
+});
+app.post('/api/danmaku/cut', dmCutLimiter, (req, res) => {
+    try {
+        const b = req.body || {}, src = String(b.src || '');
+        // 同 /api/intro/mark:站点配了密码就要有效 token
+        if (Object.keys(PASSWORD_HASH_MAP).length) {
+            if (!ownToken(b.token)) return res.status(401).json({ error: 'Invalid token' });
+            if (isBanned(b.token)) return res.status(403).json({ error: 'banned' });
+        }
+        const { title, ep, cacheKey } = danmakuParseId(b.id);
+        if (!dmCut || !DM_CUT_SRC.has(src) || !title || !ep) return res.status(400).json({ error: 'bad params' });
+        const r = dmCut.save(cacheKey + '|' + src, b, title);
+        res.status(r.error ? 400 : 200).json(r);
+    } catch (e) {
+        console.error('[弹幕对齐] 存结果失败:', e.message);
+        res.status(500).json({ error: 'server error' });
+    }
+});
+
 // 2. 搜索 API - SSE 流式版本 (GET, 用于实时搜索)
 // 支持智能多关键词搜索：自动生成关键词变体提高搜索命中率
 app.get('/api/search', async (req, res) => {
@@ -6144,7 +6251,8 @@ if (!process.env.VERCEL) {
     srv.headersTimeout = 66000;
     // 退出前把数据库收好:最近的写入还在 cache.db-wal 里,容器只挂了 cache.db 一个文件时,不收就重建 = 刚存的设置 / 历史没了。
     //   docker 里 node 是 1 号进程,没人接信号就一直等到被强杀 → 自己接。放在 exit 里、最后才登记:别的模块退出时还要写库
-    process.on('exit', () => { try { if (cacheManager.db) cacheManager.db.close(); } catch (e) { } });
+    //   先 flush 再 close:后台落盘线程还开着一个连接时,close() 自己不会把 -wal 搬进主文件
+    process.on('exit', () => { try { if (cacheManager.db) { if (dbCheckpoint) dbCheckpoint.flush(cacheManager.db); cacheManager.db.close(); } } catch (e) { } });
     for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => process.exit(0));
 }
 
